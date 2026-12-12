@@ -261,16 +261,14 @@ private fun PosterCard(
         ) {
             CardPicture(request.takeUnless { placeholder || item.poster.isNullOrBlank() }, item.name)
             when (kind) {
-                CinemaRowKind.NUMBERED -> {
+                CinemaRowKind.NUMBERED ->
+                    // Apple's Top 10 posters carry only the rank over clean art, no genre
+                    // word; a caption bar here covered the poster's own title (bug 5).
                     Text(
                         text = rank.toString(),
                         style = RankStyle,
                         modifier = Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 4.dp)
                     )
-                    if (!placeholder) {
-                        CardCaptionBar(item.genres.firstOrNull()?.let { localizedGenreLabel(context, it) }, focused)
-                    }
-                }
                 CinemaRowKind.DATED ->
                     if (!placeholder) CardCaptionBar(remember(item, context) { releaseLine(context, item) }, focused)
                 else -> if (focused && !placeholder) {
