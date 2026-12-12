@@ -1,5 +1,6 @@
 package com.nuvio.tv
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
 import com.nuvio.tv.ui.screens.home.cinema.LocalCinemaPlace
 import com.nuvio.tv.ui.screens.home.cinema.CinemaPlace
 import androidx.compose.animation.core.LinearEasing
@@ -409,6 +410,8 @@ open class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        // The display is only known once the window is attached.
+        window.decorView.post { com.nuvio.tv.core.player.FrameRateUtils.applyUiRefreshRate(this) }
         isFirstResumeAfterCreate = true
         window?.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
 
@@ -1227,7 +1230,7 @@ open class MainActivity : ComponentActivity() {
                                 DrawerItem(
                                     route = Screen.Home.route,
                                     label = strNavHome,
-                                    icon = Icons.Default.Home
+                                    icon = CinemaGlyphs.House
                                 )
                             )
                             if (discoverLocation == DiscoverLocation.IN_SIDEBAR) {
@@ -1235,7 +1238,7 @@ open class MainActivity : ComponentActivity() {
                                     DrawerItem(
                                         route = Screen.Discover.route,
                                         label = strNavDiscover,
-                                        icon = Icons.Default.Explore
+                                        icon = CinemaGlyphs.Compass
                                     )
                                 )
                             }
@@ -1252,7 +1255,7 @@ open class MainActivity : ComponentActivity() {
                                     DrawerItem(
                                         route = Screen.Calendar.route,
                                         label = strNavCalendar,
-                                        icon = Icons.Default.CalendarMonth
+                                        icon = CinemaGlyphs.Calendar
                                     )
                                 )
                             }
