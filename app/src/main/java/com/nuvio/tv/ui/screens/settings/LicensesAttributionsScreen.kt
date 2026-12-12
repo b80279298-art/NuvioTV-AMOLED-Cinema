@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -140,13 +141,17 @@ private fun LicensesAttributionsBrandPanel(
             style = MaterialTheme.typography.headlineLarge,
             color = NuvioTheme.colors.TextPrimary,
             maxLines = 2,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
         Text(
             text = stringResource(R.string.licenses_attributions_subtitle),
             style = MaterialTheme.typography.bodyLarge,
-            color = NuvioTheme.colors.TextSecondary
+            color = NuvioTheme.colors.TextSecondary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
         )
     }
 }

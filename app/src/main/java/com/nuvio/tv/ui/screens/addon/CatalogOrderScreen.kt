@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -245,12 +246,16 @@ private fun CatalogOrderHeader(
         text = stringResource(R.string.catalog_order_title),
         style = MaterialTheme.typography.headlineLarge,
         color = NuvioTheme.colors.TextPrimary,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth()
     )
     Spacer(modifier = Modifier.height(NuvioTheme.spacing.sm))
     Text(
         text = stringResource(R.string.catalog_order_subtitle),
         style = MaterialTheme.typography.bodyMedium,
         color = NuvioTheme.colors.TextSecondary,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth()
     )
     Spacer(modifier = Modifier.height(NuvioTheme.spacing.lg))
     Row(

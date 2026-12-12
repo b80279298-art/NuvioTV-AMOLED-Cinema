@@ -460,8 +460,10 @@ fun AddonManagerScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Text(
                 text = stringResource(R.string.addon_title),
-                style = MaterialTheme.typography.headlineMedium,
-                color = if (showBuiltInHeader) NuvioTheme.colors.TextPrimary else Color.Transparent
+                style = MaterialTheme.typography.headlineLarge,
+                color = if (showBuiltInHeader) NuvioTheme.colors.TextPrimary else Color.Transparent,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
             )
 
             if (viewModel.isReadOnly) {
