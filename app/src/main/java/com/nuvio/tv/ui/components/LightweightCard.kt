@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
@@ -162,7 +163,8 @@ private fun buildLightweightCardModifier(
                 CinemaCardVisualElement(
                     bridge = cinemaBridge,
                     shape = shape,
-                    focusedScale = cinemaScale
+                    focusedScale = cinemaScale,
+                    solid = containerColor.alpha == 1f && shape != CircleShape
                 )
             )
             .background(containerColor, shape)

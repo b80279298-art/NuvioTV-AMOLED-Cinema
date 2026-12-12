@@ -9,10 +9,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.LayoutModifierNode
+import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.invalidatePlacement
 import androidx.compose.ui.platform.InspectorInfo
@@ -26,15 +29,17 @@ import kotlinx.coroutines.launch
  * The Cinema focus look for [LightweightCard]: the card rises and throws a soft shadow.
  *
  * Everything is a graphics-layer property or a draw-phase read. A card that has never been focused
- * owns no layer and no animation objects.
+ * owns no layer and no animation objects, only the small shadow it rests on.
  */
 internal data class CinemaCardVisualElement(
     val bridge: LightweightCardFocusBridge,
     val shape: Shape,
-    val focusedScale: Float
+    val focusedScale: Float,
+    /** Solid, square-cornered cards throw the measured shadow; anything else uses the system one. */
+    val solid: Boolean
 ) : ModifierNodeElement<CinemaCardVisualNode>() {
-    override fun create() = CinemaCardVisualNode(bridge, shape, focusedScale)
-    override fun update(node: CinemaCardVisualNode) = node.update(bridge, shape, focusedScale)
+    override fun create() = CinemaCardVisualNode(bridge, shape, focusedScale, solid)
+    override fun update(node: CinemaCardVisualNode) = node.update(bridge, shape, focusedScale, solid)
     override fun InspectorInfo.inspectableProperties() {
         name = "cinemaCardVisual"
     }
@@ -43,8 +48,9 @@ internal data class CinemaCardVisualElement(
 internal class CinemaCardVisualNode(
     private var bridge: LightweightCardFocusBridge,
     private var shape: Shape,
-    private var focusedScale: Float
-) : Modifier.Node(), LayoutModifierNode, CardFocusVisual, CinemaMenuAnchor.Card {
+    private var focusedScale: Float,
+    private var solid: Boolean
+) : Modifier.Node(), LayoutModifierNode, DrawModifierNode, CardFocusVisual, CinemaMenuAnchor.Card {
 
     private class Motion {
         val lift = Animatable(0f)
@@ -59,7 +65,11 @@ internal class CinemaCardVisualNode(
 
     override val shouldAutoInvalidate: Boolean = false
 
-    fun update(bridge: LightweightCardFocusBridge, shape: Shape, focusedScale: Float) {
+    fun update(bridge: LightweightCardFocusBridge, shape: Shape, focusedScale: Float, solid: Boolean) {
+        if (this.solid != solid) {
+            this.solid = solid
+            invalidateDraw()
+        }
         val bridgeChanged = this.bridge !== bridge
         if (bridgeChanged) {
             if (this.bridge.visualNode === this) this.bridge.visualNode = null
@@ -120,6 +130,7 @@ internal class CinemaCardVisualNode(
         zIndex = if (nowFocused) 1f else 0.5f
         if (nowFocused) CinemaMenuAnchor.set(this)
         invalidatePlacement()
+        invalidateDraw()
 
         liftJob?.cancel()
         liftJob = coroutineScope.launch {
@@ -148,13 +159,22 @@ internal class CinemaCardVisualNode(
         }
     }
 
+    private fun Motion.scale() = (1f + (focusedScale - 1f) * lift.value) * press.value
+
+    override fun ContentDrawScope.draw() {
+        if (solid) {
+            val m = motion
+            with(CinemaShadow) { drawCardShadow(scale = m?.scale() ?: 1f, lift = m?.lift?.value ?: 0f) }
+        }
+        drawContent()
+    }
+
     private val layerBlock: GraphicsLayerScope.() -> Unit = {
         motion?.let { m ->
-            val lift = m.lift.value
-            val scale = (1f + (focusedScale - 1f) * lift) * m.press.value
+            val scale = m.scale()
             scaleX = scale
             scaleY = scale
-            shadowElevation = 24.dp.toPx() * lift.coerceIn(0f, 1f)
+            shadowElevation = if (solid) 0f else 17.dp.toPx() * m.lift.value.coerceIn(0f, 1f)
             this.shape = this@CinemaCardVisualNode.shape
             clip = false
         }
