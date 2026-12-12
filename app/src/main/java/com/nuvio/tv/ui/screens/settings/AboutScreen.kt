@@ -2,6 +2,11 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import com.nuvio.tv.ui.theme.CinemaGlyphs
 
 import com.nuvio.tv.ui.theme.NuvioTheme
@@ -122,9 +127,13 @@ fun AboutSettingsContent(
                         CompositionLocalProvider(LocalBringIntoViewSpec provides defaultBringIntoViewSpec) {
                             Spacer(modifier = Modifier.height(NuvioTheme.spacing.xs))
 
-                            MemberBrandWordmark(
-                                height = 40.dp,
-                                contentDescription = stringResource(R.string.cd_nuvio_logo)
+                            // Our own glass tile with its rim, as the About mark.
+                            Image(
+                                painter = painterResource(R.drawable.cinema_icon_tile),
+                                contentDescription = stringResource(R.string.cd_nuvio_logo),
+                                modifier = Modifier
+                                    .size(96.dp)
+                                    .clip(RoundedCornerShape(22.dp))
                             )
 
                             Text(
