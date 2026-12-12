@@ -69,6 +69,23 @@ object CinemaIcons {
             "M7 14.5 H11 M14 14.5 H17 M7 11 H9 M12 11 H17"
         )
     )
+    val Play = build("Play", lines = emptyList(), fills = listOf("M6.2 4.300 Q6.2 2.5 7.8 3.4 L20.4 10.7 Q21.900 12 20.4 13.3 L7.8 20.6 Q6.2 21.5 6.2 19.7 Z"))
+    val Info = build("Info", lines = listOf("M3 12 A9 9 0 1 0 21 12 A9 9 0 1 0 3 12 Z", "M12 11 V16.5 M12 7.500 V7.700"), stroke = 2f)
+    val Next = build("Next", lines = listOf("M9 5 L16 12 L9 19"), stroke = 2.8f)
+    val Plus = build("Plus", lines = listOf("M12 4.500 V19.5 M4.5 12 H19.5"), stroke = 2.4f)
+    val Tick = build("Tick", lines = listOf("M5 12.5 L10 17.5 L19.5 7"), stroke = 2.4f)
+    val Replay = build("Replay", lines = listOf("M18.500 8.500 A7.5 7.5 0 1 0 19.5 12 M18.800 4.500 V8.700 H14.6"), stroke = 2.2f)
+    val Person = build(
+        "Person",
+        lines = listOf("M2 12 A10 10 0 1 0 22 12 A10 10 0 1 0 2 12 Z"),
+        fills = listOf(
+            "M8.5 9.3 A3.5 3.5 0 1 0 15.5 9.3 A3.5 3.5 0 1 0 8.5 9.3 Z " +
+                "M5.800 18.300 C6.800 15.3 9.2 13.8 12 13.8 C14.8 13.8 17.2 15.3 18.2 18.3 C14.6 21.4 9.4 21.4 5.800 18.3 Z"
+        ),
+        stroke = 2f
+    )
+    val Back = build("Back", lines = listOf("M15.5 3 L9.5 12 L15.5 21"), stroke = 3.2f)
+
     val AudioBars = build("AudioBars", lines = listOf("M4 10 V14 M8 7 V17 M12 4 V20 M16 8 V16 M20 10.5 V13.5"))
     val More = build("More", lines = listOf("M5.5 12 H5.51 M12 12 H12.01 M18.5 12 H18.51"), stroke = 2.9f)
 

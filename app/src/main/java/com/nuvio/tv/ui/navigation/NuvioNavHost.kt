@@ -360,7 +360,13 @@ private fun PlaybackNavHost(
                 },
                 onNavigateToFolderDetail = { collectionId, folderId ->
                     navController.navigate(Screen.FolderDetail.createRoute(collectionId, folderId))
-                }
+                },
+                onOpenGenre = { genre, type ->
+                    com.nuvio.tv.ui.screens.search.DiscoverRequest.put(genre, type)
+                    navController.navigate(Screen.Discover.route)
+                },
+                onOpenAddons = { navController.navigate(Screen.AddonManager.route) },
+                onOpenAbout = { navController.navigate(Screen.About.route) }
             )
         }
 

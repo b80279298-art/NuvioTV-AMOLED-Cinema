@@ -20,12 +20,14 @@ val LocalCinemaStyle = staticCompositionLocalOf { false }
  * graphics-layer or draw properties only, so nothing is measured or laid out while it plays.
  */
 object CinemaTokens {
+    /** The page behind rows, Search, Library and Settings. */
+    val Page = Color(0xFF2A2C2B)
     val Background = Color(0xFF060608)
     /** Settings and its rows. */
-    val PanelBackground = Color(0xFF2C2C2E)
-    val RowFill = Color(0xFF414142)
-    val RowFocused = Color(0xFFE9E9EA)
-    val Glyph = Color(0xFF525254)
+    val PanelBackground = Page
+    val RowFill = Color(0xFF3F4140)
+    val RowFocused = Color(0xFFE8EAE9)
+    val Glyph = Color(0xFF4F5150)
     val TextPrimary = Color.White
     val TextSecondary = Color.White.copy(alpha = 0.60f)
     val TextOnLight = Color(0xFF111113)
@@ -37,7 +39,7 @@ object CinemaTokens {
     val PanelRadius = 28.dp
     val CaptionHeight = 28.dp
     val ContinueWatchingWidth = 160.dp
-    val ContinueWatchingHeight = 90.dp
+    val ContinueWatchingHeight = 114.dp
 
     /** Buttons over artwork: dark glass that takes half the light. Rows inside panels use [GlassFill]. */
     val GlassControl = Color.Black.copy(alpha = 0.5f)
@@ -72,10 +74,11 @@ object CinemaTokens {
     )
 
     /**
-     * Row scrolling. Bring-into-view retargets its animation on every frame, which a tween cannot
-     * do without restarting, so this has to be a spring.
+     * Rows and the page: away at once, then a long soft stop. Half the way is covered in the first
+     * 100 ms. Bring-into-view starts the curve again on every frame from where it has got to, so
+     * what plays out is its opening slope over and over, which is that same decay.
      */
-    val rowScroll: AnimationSpec<Float> = settle(visibilityThreshold = 0.5f)
+    val rowScroll: AnimationSpec<Float> = tween(950, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f))
 
     /** A row stays still while the focused card is on screen, and moves just enough when it is not. */
     fun rowScrollDistance(offset: Float, size: Float, containerSize: Float, margin: Float): Float = when {

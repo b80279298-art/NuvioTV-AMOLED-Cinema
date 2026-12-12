@@ -6,9 +6,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 
 import com.nuvio.tv.ui.theme.NuvioTheme
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
-import coil3.request.ImageRequest
 import coil3.SingletonImageLoader
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.delay
@@ -94,7 +91,7 @@ import androidx.compose.ui.platform.LocalContext
 
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
 @Composable
-fun CatalogRowSection(
+internal fun CatalogRowSection(
     catalogRow: CatalogRow,
     onItemClick: (String, String, String) -> Unit,
     onSeeAll: () -> Unit = {},
@@ -117,6 +114,8 @@ fun CatalogRowSection(
     isItemWatched: (MetaPreview) -> Boolean = { false },
     onItemLongPress: (MetaPreview, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
+    /** Set on the Cinema home: which form this row's cards take. */
+    cinemaKind: com.nuvio.tv.ui.screens.home.cinema.CinemaRowKind? = null,
     enableRowFocusRestorer: Boolean = true,
     initialScrollIndex: Int = 0,
     /** Used only for initial focus restore (e.g. returning from detail screen). */
@@ -302,7 +301,17 @@ fun CatalogRowSection(
             }
         } else Modifier
     )) {
-        Row(
+        if (cinemaKind != null) {
+            com.nuvio.tv.ui.screens.home.cinema.CinemaRowHeader(
+                title = catalogTitle,
+                focused = rowFocused,
+                rise = when (cinemaKind) {
+                    com.nuvio.tv.ui.screens.home.cinema.CinemaRowKind.GROWING -> 15.dp
+                    com.nuvio.tv.ui.screens.home.cinema.CinemaRowKind.FEATURE -> 9.5.dp
+                    else -> 7.5.dp
+                }
+            )
+        } else Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = sideInset, end = sideInset, bottom = NuvioTheme.spacing.md),
@@ -375,7 +384,9 @@ fun CatalogRowSection(
             null
         }
 
-        if (cinema) {
+        if (cinema && cinemaKind != com.nuvio.tv.ui.screens.home.cinema.CinemaRowKind.WIDE &&
+            cinemaKind != com.nuvio.tv.ui.screens.home.cinema.CinemaRowKind.FEATURE
+        ) {
             CinemaPosterPrefetch(catalogRow.items, listState, posterCardStyle)
         }
 
@@ -464,7 +475,23 @@ fun CatalogRowSection(
                     null
                 }
 
-                ContentCard(
+                if (cinemaKind != null) {
+                    com.nuvio.tv.ui.screens.home.cinema.CinemaCatalogCard(
+                        item = item,
+                        kind = cinemaKind,
+                        rank = index + 1,
+                        posterStyle = posterCardStyle,
+                        isWatched = latestIsItemWatched(item),
+                        onFocus = onFocusStable,
+                        onClick = onItemClickStable,
+                        onHold = onItemLongPressStable,
+                        focusRequester = cardFocusRequester,
+                        modifier = Modifier
+                            .then(directionalFocusModifier)
+                            .then(if (isNonFirstPlaceholder) Modifier.focusProperties { canFocus = false } else Modifier)
+                            .then(if (isEntryTarget) Modifier.focusRequester(entryFocusRequester!!) else Modifier)
+                    )
+                } else ContentCard(
                     item = item,
                     posterCardStyle = posterCardStyle,
                     showLabels = showPosterLabels,
@@ -500,8 +527,8 @@ fun CatalogRowSection(
                 item(key = "${catalogRow.type}_${catalogRow.catalogId}_loading") {
                     val cardDepthStyle = LocalCardDepthStyle.current
                     val globalLandscape = LocalLandscapePosterMode.current
-                    val loadingCardWidth = if (globalLandscape) posterCardStyle.height else posterCardStyle.width
-                    val loadingCardHeight = if (globalLandscape) posterCardStyle.height / PosterShape.LANDSCAPE.aspectRatio() else posterCardStyle.height
+                    val loadingCardWidth = if (cinemaKind != null) cinemaKind.cardWidth(posterCardStyle) else if (globalLandscape) posterCardStyle.height else posterCardStyle.width
+                    val loadingCardHeight = if (cinemaKind != null) cinemaKind.cardHeight(posterCardStyle) else if (globalLandscape) posterCardStyle.height / PosterShape.LANDSCAPE.aspectRatio() else posterCardStyle.height
                     Card(
                         onClick = {},
                         modifier = Modifier
@@ -535,8 +562,8 @@ fun CatalogRowSection(
                 item(key = "${catalogRow.type}_${catalogRow.catalogId}_see_all") {
                     val cardDepthStyle = LocalCardDepthStyle.current
                     val globalLandscape = LocalLandscapePosterMode.current
-                    val seeAllCardWidth = if (globalLandscape) posterCardStyle.height else posterCardStyle.width
-                    val seeAllCardHeight = if (globalLandscape) posterCardStyle.height / PosterShape.LANDSCAPE.aspectRatio() else posterCardStyle.height
+                    val seeAllCardWidth = if (cinemaKind != null) cinemaKind.cardWidth(posterCardStyle) else if (globalLandscape) posterCardStyle.height else posterCardStyle.width
+                    val seeAllCardHeight = if (cinemaKind != null) cinemaKind.cardHeight(posterCardStyle) else if (globalLandscape) posterCardStyle.height / PosterShape.LANDSCAPE.aspectRatio() else posterCardStyle.height
                     Card(
                         onClick = onSeeAll,
                         modifier = Modifier
@@ -545,8 +572,8 @@ fun CatalogRowSection(
                             .then(directionalFocusModifier),
                         shape = CardDefaults.shape(shape = seeAllCardShape),
                         colors = CardDefaults.colors(
-                            containerColor = NuvioTheme.colors.BackgroundCard,
-                            focusedContainerColor = NuvioTheme.colors.BackgroundCard
+                            containerColor = if (cinema) CinemaTokens.RowFill else NuvioTheme.colors.BackgroundCard,
+                            focusedContainerColor = if (cinema) CinemaTokens.Glyph else NuvioTheme.colors.BackgroundCard
                         ),
                         border = CardDefaults.border(
                             focusedBorder = if (cinema) Border.None else Border(
@@ -555,7 +582,7 @@ fun CatalogRowSection(
                             )
                         ),
                         scale = CardDefaults.scale(
-                            focusedScale = if (cinema) CinemaTokens.FOCUS_SCALE else posterCardStyle.focusedScale
+                            focusedScale = if (cinema) com.nuvio.tv.ui.screens.home.cinema.CinemaCardSize.FEATURE_SCALE else posterCardStyle.focusedScale
                         )
                     ) {
                         Box(
@@ -600,7 +627,10 @@ fun CatalogRowSection(
  * Both are read while drawing, so moving focus costs no layout.
  */
 @Composable
-internal fun Modifier.rowTitleMotion(focused: androidx.compose.runtime.State<Boolean>): Modifier {
+internal fun Modifier.rowTitleMotion(
+    focused: androidx.compose.runtime.State<Boolean>,
+    lift: androidx.compose.ui.unit.Dp = 7.5.dp
+): Modifier {
     if (!LocalCinemaStyle.current) return this
     val bright = remember { androidx.compose.animation.core.Animatable(0f) }
     val rise = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -619,25 +649,21 @@ internal fun Modifier.rowTitleMotion(focused: androidx.compose.runtime.State<Boo
         .onSizeChanged { right.floatValue = marginPx + it.width }
         .graphicsLayer {
             alpha = 0.55f + 0.45f * bright.value
-            translationY = -9.dp.toPx() * rise.value
+            translationY = -lift.toPx() * rise.value
             compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
         }
 }
 
-/** Row titles on the Cinema home: about 16 sp, semibold. */
+/** Row titles on the Cinema home. */
 @Composable
 internal fun cinemaRowTitleStyle(): androidx.compose.ui.text.TextStyle =
-    MaterialTheme.typography.titleLarge.copy(
-        fontSize = 16.sp,
-        lineHeight = 21.sp,
-        fontWeight = FontWeight.SemiBold
-    )
+    com.nuvio.tv.ui.screens.home.cinema.CinemaRowTitle
 
 private const val POSTER_PREFETCH_COUNT = 6
 
 /**
  * Decodes the next few posters past the edge of the row once it comes to rest, under the same
- * memory cache key [ContentCard] uses, so they are ready when the row moves on.
+ * memory cache key the cards use, so they are ready when the row moves on.
  */
 @Composable
 private fun CinemaPosterPrefetch(
@@ -647,10 +673,8 @@ private fun CinemaPosterPrefetch(
 ) {
     if (LocalLandscapePosterMode.current) return
     val context = LocalContext.current
-    val density = LocalDensity.current
-    LaunchedEffect(items, listState, posterCardStyle) {
-        val widthPx = with(density) { posterCardStyle.width.roundToPx() }.coerceAtLeast(1)
-        val heightPx = with(density) { posterCardStyle.height.roundToPx() }.coerceAtLeast(1)
+    val (widthPx, heightPx) = com.nuvio.tv.ui.screens.home.cinema.rememberPosterPixels(posterCardStyle)
+    LaunchedEffect(items, listState, widthPx, heightPx) {
         val loader = SingletonImageLoader.get(context)
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
             .collectLatest { last ->
@@ -664,11 +688,7 @@ private fun CinemaPosterPrefetch(
                     ) continue
                     // One at a time: leaving the row cancels the rest.
                     loader.execute(
-                        ImageRequest.Builder(context)
-                            .data(url)
-                            .memoryCacheKey("${url}_${widthPx}x${heightPx}_v0")
-                            .size(widthPx, heightPx)
-                            .build()
+                        com.nuvio.tv.ui.screens.home.cinema.posterRequest(context, item, widthPx, heightPx)
                     )
                 }
             }

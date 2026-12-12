@@ -94,7 +94,10 @@ fun HomeScreen(
     onContinueWatchingPlayManually: (ContinueWatchingItem) -> Unit = onContinueWatchingClick,
     onNavigateToCatalogSeeAll: (String, String, String) -> Unit = { _, _, _ -> },
     onNavigateToFolderDetail: (String, String) -> Unit = { _, _ -> },
-    onPlayItem: (MetaPreview) -> Unit = {}
+    onPlayItem: (MetaPreview) -> Unit = {},
+    onOpenGenre: (genre: String, type: String) -> Unit = { _, _ -> },
+    onOpenAddons: () -> Unit = {},
+    onOpenAbout: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -383,7 +386,10 @@ fun HomeScreen(
                                 isCatalogItemWatched = isCatalogItemWatched,
                                 onCatalogItemLongPress = onCatalogItemLongPress,
                                 onContinueWatchingPlay = onContinueWatchingClick,
-                                onPlayItem = onPlayItem
+                                onPlayItem = onPlayItem,
+                                onOpenGenre = onOpenGenre,
+                                onOpenAddons = onOpenAddons,
+                                onOpenAbout = onOpenAbout
                             )
 
                             HomeLayout.GRID -> GridHomeRoute(
@@ -543,13 +549,19 @@ private fun ClassicHomeRoute(
     isCatalogItemWatched: (MetaPreview) -> Boolean,
     onCatalogItemLongPress: (MetaPreview, String) -> Unit,
     onContinueWatchingPlay: (ContinueWatchingItem) -> Unit,
-    onPlayItem: (MetaPreview) -> Unit
+    onPlayItem: (MetaPreview) -> Unit,
+    onOpenGenre: (String, String) -> Unit,
+    onOpenAddons: () -> Unit,
+    onOpenAbout: () -> Unit
 ) {
     val focusState by viewModel.focusState.collectAsStateWithLifecycle()
     val scrollToTopTrigger by viewModel.scrollToTopTrigger.collectAsStateWithLifecycle()
     ClassicHomeContent(
         cinema = uiState.homeLayout == HomeLayout.CINEMA,
         onHeroPlay = onPlayItem,
+        onOpenGenre = onOpenGenre,
+        onOpenAddons = onOpenAddons,
+        onOpenAbout = onOpenAbout,
         onContinueWatchingPlay = onContinueWatchingPlay,
         onHeroToggleLibrary = remember(viewModel) {
             { item: MetaPreview -> viewModel.openPosterListPicker(item, item.sourceAddonBaseUrl) }

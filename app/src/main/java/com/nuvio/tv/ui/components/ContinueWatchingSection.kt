@@ -1,5 +1,8 @@
 package com.nuvio.tv.ui.components
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.nuvio.tv.ui.screens.home.continueWatchingItemKey
 
 import android.view.KeyEvent as AndroidKeyEvent
@@ -68,10 +71,10 @@ import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Text
 import com.nuvio.tv.ui.screens.home.ContinueWatchingItem
 import com.nuvio.tv.ui.screens.home.canMarkWatched
+import com.nuvio.tv.ui.screens.home.cinema.ContinueWatchingFace
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.theme.LocalCinemaStyle
 import com.nuvio.tv.ui.theme.CinemaTokens
-import com.nuvio.tv.ui.screens.home.cinema.CinemaCaption
 import androidx.compose.ui.platform.LocalContext
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
@@ -195,7 +198,11 @@ fun ContinueWatchingSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = sideInset, end = sideInset, bottom = NuvioTheme.spacing.lg),
+                .padding(
+                    start = sideInset,
+                    end = sideInset,
+                    bottom = if (LocalCinemaStyle.current) 8.dp else NuvioTheme.spacing.lg
+                ),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -804,7 +811,7 @@ fun ContinueWatchingCard(
                             // Gradient overlay for text legibility, only needed when text sits on the artwork.
                             .drawWithCache {
                                 val startYPos = size.height * 0.45f
-                                val gradient = if (textBelowArtwork || cinemaCard) {
+                                val gradient = if (textBelowArtwork) {
                                     null
                                 } else {
                                     Brush.verticalGradient(
@@ -847,7 +854,7 @@ fun ContinueWatchingCard(
                 if (item.shufflePlayback) EpisodeShuffleBadge(Modifier.align(Alignment.TopStart))
 
                 // Content info at bottom
-                if (!textBelowArtwork && !cinemaCard) {
+                if (!textBelowArtwork) {
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
@@ -976,13 +983,34 @@ fun ContinueWatchingCard(
         }
     } }
     if (cinemaCard) {
-        Column(Modifier.width(cardWidth)) {
-            card()
-            CinemaCaption(
-                title = titleText,
-                subtitle = listOfNotNull(episodeStr, episodeTitle).joinToString("  ·  "),
+        LightweightBoxCard(
+            onClick = onClick,
+            shape = cwCardShape,
+            containerColor = Color.Transparent,
+            cinemaScale = com.nuvio.tv.ui.screens.home.cinema.CinemaCardSize.CONTINUE_SCALE,
+            modifier = modifier
+                .size(cardWidth, imageHeight)
+                .then(com.nuvio.tv.ui.screens.home.cinema.rememberHoldKeys(onLongPress))
+                .semantics { contentDescription = titleText }
+        ) {
+            // What is left for something begun, what is coming for something new.
+            val state = if (hideAiredBadge && progress == null) null else badgeText
+            ContinueWatchingFace(
+                picture = imageRequest.takeUnless { effectiveImageModel.isNullOrBlank() },
+                onPictureError = {
+                    if (!usesFallbackImage && effectiveImageModel != null) {
+                        brokenImageUrls.add(effectiveImageModel)
+                        if (fallbackImageModel != null && fallbackImageModel != effectiveImageModel) {
+                            usesFallbackImage = true
+                        }
+                    }
+                },
+                name = titleText,
+                progress = progress?.let { progressFraction },
+                label = listOfNotNull(episodeStr, state).joinToString(" · "),
                 focused = isFocused
             )
+            if (item.shufflePlayback) EpisodeShuffleBadge(Modifier.align(Alignment.TopStart))
         }
     } else {
         card()

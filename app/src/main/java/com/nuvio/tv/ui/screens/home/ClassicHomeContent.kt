@@ -1,10 +1,10 @@
 package com.nuvio.tv.ui.screens.home
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.theme.CinemaTokens
 import com.nuvio.tv.ui.components.LocalLibraryMembershipLookup
-import com.nuvio.tv.ui.screens.home.cinema.CinemaHero
-import com.nuvio.tv.ui.screens.home.cinema.CinemaHeroBackdrop
+import com.nuvio.tv.ui.screens.home.cinema.*
 import androidx.compose.ui.platform.LocalConfiguration
 
 import androidx.activity.compose.BackHandler
@@ -90,9 +90,10 @@ private const val CLASSIC_CATALOG_POSTER_SCALE = 1.35f
 private const val CLASSIC_SECONDARY_ROW_POSTER_SCALE = 1.2f
 private val CLASSIC_ROW_HEADER_FOCUS_INSET = 85.dp
 private val CLASSIC_IMMERSIVE_FADE_DISTANCE = 180.dp
-private val CINEMA_ROW_FOCUS_INSET = 172.dp
 /** How much of the screen below the hero shows the first row. */
-private val CINEMA_ROWS_PEEK = 84.dp
+private val CINEMA_ROWS_PEEK = 85.dp
+/** How far the page moves when the first row takes over from the hero. */
+private val CINEMA_HERO_TRAVEL = 277.dp
 
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -124,7 +125,10 @@ fun ClassicHomeContent(
     onSaveFocusState: (Int, Int, String?, Map<String, String>, Map<String, Int>, Map<String, String>, Int, Int) -> Unit,
     onFocusedRowKeyChanged: (String?) -> Unit = {},
     scrollToTopTrigger: Int = 0,
-    onRequestLazyCatalogLoad: (String) -> Unit = {}
+    onRequestLazyCatalogLoad: (String) -> Unit = {},
+    onOpenGenre: (genre: String, type: String) -> Unit = { _, _ -> },
+    onOpenAddons: () -> Unit = {},
+    onOpenAbout: () -> Unit = {}
 ) {
     val defaultBringIntoViewSpec = LocalBringIntoViewSpec.current
     val density = LocalDensity.current
@@ -177,9 +181,7 @@ fun ClassicHomeContent(
         prefetchStrategy = nestedPrefetchStrategy
     )
     val verticalBringIntoViewSpec = remember(density, defaultBringIntoViewSpec, columnListState) {
-        val topInsetPx = with(density) {
-            (if (cinema) CINEMA_ROW_FOCUS_INSET else CLASSIC_ROW_HEADER_FOCUS_INSET).toPx()
-        }
+        val topInsetPx = with(density) { CLASSIC_ROW_HEADER_FOCUS_INSET.toPx() }
         @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
         object : BringIntoViewSpec {
             override val scrollAnimationSpec: AnimationSpec<Float> =
@@ -190,7 +192,15 @@ fun ClassicHomeContent(
                 size: Float,
                 containerSize: Float
             ): Float {
-                val distance = offset - topInsetPx
+                val distance = if (cinema) {
+                    if (columnListState.firstVisibleItemIndex == 0 && offset <= 0f && size > containerSize * 0.75f) {
+                        offset
+                    } else {
+                        offset + size / 2 - cinemaRestingCentre(size / density.density) * density.density
+                    }
+                } else {
+                    offset - topInsetPx
+                }
                 if (kotlin.math.abs(distance) < 1f) return 0f
                 if (distance < 0f && !columnListState.canScrollBackward) return 0f
                 return distance
@@ -312,9 +322,14 @@ fun ClassicHomeContent(
         }
     }
 
+    val extraRowKeys = remember { CinemaExtraRow.entries.map { it.key } }
     LaunchedEffect(visibleRowKeys) {
-        rowStates.keys.retainAll(visibleRowKeys)
-        rowFocusRequesters.keys.retainAll(visibleRowKeys)
+        val kept = visibleRowKeys + extraRowKeys
+        rowStates.keys.retainAll(kept)
+        rowFocusRequesters.keys.retainAll(kept)
+    }
+    val cinemaKinds = remember(visibleHomeRows, globalLandscape) {
+        if (cinema) cinemaRowKinds(visibleHomeRows, globalLandscape) else emptyList()
     }
 
     DisposableEffect(Unit) {
@@ -466,6 +481,20 @@ fun ClassicHomeContent(
             // Only fires when visible indices stabilize for 240ms.
             delay(240)
             val rows = latestVisibleHomeRows.value
+            if (cinema) {
+                // Other rows sit between the catalogues here, so find them by key, not by position.
+                val onScreen = columnListState.layoutInfo.visibleItemsInfo.mapTo(HashSet()) { it.key }
+                val shown = rows.indices.filter { rows[it].listKey(it) in onScreen }
+                val first = shown.firstOrNull() ?: 0
+                val last = shown.lastOrNull() ?: 0
+                for (rowIdx in first..last + 2) {
+                    val row = (rows.getOrNull(rowIdx) as? HomeRow.Catalog)?.row ?: continue
+                    if (row.isLoading && row.items.firstOrNull()?.id?.startsWith("__placeholder_") == true) {
+                        latestOnRequestLazyCatalogLoad.value(row.legacyKey())
+                    }
+                }
+                return@collectLatest
+            }
             // Offset for hero + CW sections that precede homeRows in LazyColumn
             val heroOffset = if (uiState.heroSectionEnabled && uiState.heroItems.isNotEmpty()) 1 else 0
             val cwOffset = if (uiState.continueWatchingEnabled && uiState.continueWatchingItems.isNotEmpty()) 1 else 0
@@ -505,16 +534,227 @@ fun ClassicHomeContent(
     val immersiveBackdropVisible = remember(immersiveBackdropAlpha) {
         derivedStateOf { immersiveBackdropAlpha.value > 0f }
     }
-    val backgroundColor = NuvioTheme.colors.Background
+    val backgroundColor = if (cinema) CinemaTokens.Page else NuvioTheme.colors.Background
     val cinemaHeroHeight = LocalConfiguration.current.screenHeightDp.dp - CINEMA_ROWS_PEEK
     // 0 with the hero in view, 1 once the first row has taken over. Read only while drawing.
     val cinemaHeroFraction = remember(columnListState, density, cinemaHeroHeight) {
-        val travelPx = with(density) { cinemaHeroHeight.toPx() } * 0.75f
+        val travelPx = with(density) { CINEMA_HERO_TRAVEL.toPx() }
         derivedStateOf {
             if (columnListState.firstVisibleItemIndex > 0) {
                 1f
             } else {
                 (columnListState.firstVisibleItemScrollOffset / travelPx).coerceIn(0f, 1f)
+            }
+        }
+    }
+    val cinemaExtras = if (cinema) {
+        androidx.hilt.navigation.compose.hiltViewModel<CinemaHomeExtrasViewModel>()
+            .extras.collectAsStateWithLifecycle().value
+    } else {
+        null
+    }
+    val cinemaTopics = if (cinema) rememberCinemaTopics(visibleHomeRows).value else null
+    val catalogRowContent: @Composable (Int, HomeRow) -> Unit = { index, homeRow ->
+            when (homeRow) {
+                is HomeRow.Catalog -> {
+                    val catalogRow = homeRow.row
+                    val catalogKey = remember(catalogRow) { catalogRow.stableKey() }
+                    val currentItemKeys = remember(catalogRow) { catalogRow.stableItemKeys() }
+                    rowFocusedItemIndex[catalogKey]?.let { storedIdx ->
+                        previousRowItemKeys[catalogKey]
+                            ?.getOrNull(storedIdx)
+                            ?.let { currentItemKeys.indexOf(it) }
+                            ?.takeIf { it >= 0 && it != storedIdx }
+                            ?.let { relocatedIdx ->
+                                rowFocusedItemIndex[catalogKey] = relocatedIdx
+                                Snapshot.withoutReadObservation {
+                                    if (activeRowKeyState.value == catalogKey) {
+                                        activeRowItemIndexState.intValue = relocatedIdx
+                                        currentFocusSnapshot.itemIndex = relocatedIdx
+                                    }
+                                }
+                            }
+                    }
+                    previousRowItemKeys[catalogKey] = currentItemKeys
+                    // Match by saved row key first, fall back to index
+                    val shouldRestoreFocus = restoringFocus &&
+                        (currentFocusSnapshot.rowKey == catalogKey || index == focusState.focusedRowIndex)
+                    val shouldInitialFocusFirstCatalogRow =
+                        shouldRequestInitialFocus &&
+                            !heroVisible &&
+                            (!uiState.continueWatchingEnabled || uiState.continueWatchingItems.isEmpty()) &&
+                            index == 0
+                    val focusedItemIndex = when {
+                        shouldRestoreFocus -> focusState.focusedItemIndex
+                        shouldInitialFocusFirstCatalogRow -> 0
+                        else -> -1
+                    }
+
+                    val listState = rowStates.getOrPut(catalogKey) {
+                        LazyListState(
+                            firstVisibleItemIndex = focusState.catalogRowScrollStates[catalogKey] ?: 0
+                        )
+                    }
+                    val rowFocusRequester = rowFocusRequesters.getOrPut(catalogKey) { FocusRequester() }
+
+                    val kind = cinemaKinds.getOrNull(index)
+                    val shownRow = remember(catalogRow, kind) {
+                        // A ranking stops at ten.
+                        if (kind == CinemaRowKind.NUMBERED && catalogRow.items.size > 10) {
+                            catalogRow.copy(items = catalogRow.items.take(10))
+                        } else {
+                            catalogRow
+                        }
+                    }
+                    CatalogRowSection(
+                        cinemaKind = kind,
+                        modifier = if (cinema) Modifier.padding(bottom = CinemaRowGap) else Modifier,
+                        showSeeAll = if (cinema) catalogRow.hasMore || catalogRow.items.size > shownRow.items.size
+                        else catalogRow.hasMore || catalogRow.items.size >= 15,
+                        catalogRow = shownRow,
+                        posterCardStyle = classicCatalogPosterCardStyle,
+                        showPosterLabels = uiState.posterLabelsEnabled,
+                        showImdbRatings = uiState.homeImdbRatingsVisibility.showRatings,
+                        showAddonName = uiState.catalogAddonNameEnabled,
+                        showCatalogTypeSuffix = uiState.catalogTypeSuffixEnabled,
+                        focusedPosterBackdropExpandEnabled = uiState.focusedPosterBackdropExpandEnabled,
+                        focusedPosterBackdropExpandDelaySeconds = uiState.focusedPosterBackdropExpandDelaySeconds,
+                        focusedPosterBackdropTrailerEnabled = uiState.focusedPosterBackdropTrailerEnabled,
+                        focusedPosterBackdropTrailerMuted = uiState.focusedPosterBackdropTrailerMuted,
+                        descriptionAutoScrollEnabled = uiState.heroDescriptionAutoScrollEnabled,
+                        trailerPreviewUrls = stableTrailerPreviewUrls.value,
+                        trailerPreviewAudioUrls = stableTrailerPreviewAudioUrls.value,
+                        onRequestTrailerPreview = onRequestTrailerPreview,
+                        onItemFocus = handleMetaFocus,
+                        isItemWatched = isCatalogItemWatched,
+                        onItemLongPress = onCatalogItemLongPress,
+                        seeAllLabel = catalogSeeAllLabel,
+                        onItemClick = { id, type, addonBaseUrl ->
+                            onNavigateToDetail(id, type, addonBaseUrl)
+                        },
+                        onSeeAll = {
+                            onNavigateToCatalogSeeAll(
+                                catalogRow.catalogId,
+                                catalogRow.addonId,
+                                catalogRow.apiType
+                            )
+                        },
+                        rowFocusRequester = rowFocusRequester,
+                        listState = listState,
+                        enableRowFocusRestorer = true,
+                        focusedItemIndex = focusedItemIndex,
+                        restorerFocusedIndex = rowFocusedItemIndex[catalogKey] ?: focusedItemIndex,
+                        onItemFocused = { itemIndex ->
+                            if (!shouldRestoreFocus || itemIndex == focusedItemIndex) {
+                                if (restoringFocus) restoringFocus = false
+                                currentFocusSnapshot.rowIndex = index
+                                currentFocusSnapshot.itemIndex = itemIndex
+                                currentFocusSnapshot.rowKey = catalogKey
+                                activeRowKeyState.value = catalogKey
+                                activeRowItemIndexState.intValue = itemIndex
+                                onFocusedRowKeyChanged(catalogKey)
+                                rowFocusedItemIndex[catalogKey] = itemIndex
+                            }
+                        }
+                    )
+                }
+
+                is HomeRow.CollectionRow -> {
+                    val collectionKey = "collection_${homeRow.collection.id}"
+                    // Match by saved row key first, fall back to index
+                    val shouldRestoreCollectionFocus = restoringFocus &&
+                        (currentFocusSnapshot.rowKey == collectionKey || index == focusState.focusedRowIndex)
+                    val collectionFocusedItemIndex = if (shouldRestoreCollectionFocus) {
+                        focusState.focusedItemIndex
+                    } else {
+                        -1
+                    }
+                    val listState = rowStates.getOrPut(collectionKey) {
+                        LazyListState(
+                            firstVisibleItemIndex = focusState.catalogRowScrollStates[collectionKey] ?: 0
+                        )
+                    }
+
+                    CollectionRowSection(
+                        modifier = if (cinema) Modifier.padding(bottom = CinemaRowGap) else Modifier,
+                        collection = homeRow.collection,
+                        onFolderClick = onNavigateToFolderDetail,
+                        listState = listState,
+                        posterCardStyle = if (cinema) posterCardStyle else classicSecondaryPosterCardStyle,
+                        focusedItemIndex = collectionFocusedItemIndex,
+                        rowFocusRequester = rowFocusRequesters.getOrPut(collectionKey) { FocusRequester() },
+                        onItemFocused = { itemIndex ->
+                            if (restoringFocus) restoringFocus = false
+                            currentFocusSnapshot.rowIndex = index
+                            currentFocusSnapshot.itemIndex = itemIndex
+                            currentFocusSnapshot.rowKey = collectionKey
+                            activeRowKeyState.value = collectionKey
+                            activeRowItemIndexState.intValue = itemIndex
+                            onFocusedRowKeyChanged(null)
+                            rowFocusedItemIndex[collectionKey] = itemIndex
+                            if (uiState.classicFocusGradientEnabled) {
+                                focusedArtwork = homeRow.collection.folders.getOrNull(itemIndex)
+                                    ?.toClassicFocusArtwork(uiState.focusedPosterBackdropExpandEnabled)
+                            }
+                        }
+                    )
+                }
+
+                is HomeRow.PlaceholderCatalog -> { }
+            }
+    }
+    val heroPosters = remember(visibleHomeRows) { if (cinema) bannerPosters(visibleHomeRows) else emptyList() }
+    val catalogs = remember(visibleHomeRows) { visibleHomeRows.mapNotNull { (it as? HomeRow.Catalog)?.row } }
+    val extraRowContent: @Composable (CinemaExtraRow) -> Unit = { extra ->
+        val restoring = restoringFocus && focusState.focusedRowKey == extra.key
+        val focusHere: (Int) -> Unit = { itemIndex ->
+            if (restoringFocus) restoringFocus = false
+            currentFocusSnapshot.rowIndex = -3
+            currentFocusSnapshot.itemIndex = itemIndex
+            currentFocusSnapshot.rowKey = extra.key
+            activeRowKeyState.value = extra.key
+            activeRowItemIndexState.intValue = itemIndex
+            onFocusedRowKeyChanged(null)
+        }
+        val requester = rowFocusRequesters.getOrPut(extra.key) { FocusRequester() }
+        val anchor = CinemaRowAnchor(
+            listState = rowStates.getOrPut(extra.key) {
+                LazyListState(firstVisibleItemIndex = focusState.catalogRowScrollStates[extra.key] ?: 0)
+            },
+            focusRequester = requester,
+            focusIndex = if (restoring) focusState.focusedItemIndex else -1,
+            onItemFocused = focusHere
+        )
+        when (extra) {
+            CinemaExtraRow.BANNER -> {
+                LaunchedEffect(restoring) {
+                    if (!restoring) return@LaunchedEffect
+                    repeat(6) {
+                        withFrameNanos { }
+                        if (runCatching { requester.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+                    }
+                }
+                CinemaAddonsBanner(heroPosters, requester, { focusHere(0) }, onOpenAddons, onOpenAbout)
+            }
+            CinemaExtraRow.MOODS -> CinemaMoodsRow(cinemaTopics?.moods.orEmpty(), posterCardStyle, anchor) {
+                onOpenGenre(it.genre, it.type)
+            }
+            CinemaExtraRow.GENRES -> CinemaGenresRow(cinemaTopics?.genres.orEmpty(), posterCardStyle, anchor) {
+                onOpenGenre(it.genre, it.type)
+            }
+            CinemaExtraRow.ADDONS ->
+                CinemaAddonsRow(cinemaExtras?.addons.orEmpty(), catalogs, posterCardStyle, anchor, onOpenAddons)
+            CinemaExtraRow.LIBRARY -> CinemaLibraryRow(
+                items = cinemaExtras?.library.orEmpty(),
+                style = posterCardStyle,
+                anchor = anchor,
+                isWatched = isCatalogItemWatched,
+                onClick = { onNavigateToDetail(it.id, it.apiType, it.sourceAddonBaseUrl.orEmpty()) },
+                onHold = { onCatalogItemLongPress(it, it.sourceAddonBaseUrl.orEmpty()) },
+                onFocusItem = handleMetaFocus
+            )
+            CinemaExtraRow.RECENT -> CinemaRecentRow(cinemaExtras?.recent.orEmpty(), anchor) {
+                onNavigateToDetail(it.contentId, it.contentType, it.addonBaseUrl.orEmpty())
             }
         }
     }
@@ -629,11 +869,11 @@ fun ClassicHomeContent(
                 },
             ),
         contentPadding = PaddingValues(
-            top = if (heroVisible) NuvioTheme.spacing.none else if (cinema) 48.dp else NuvioTheme.spacing.xl,
-            bottom = if (cinema) 64.dp else NuvioTheme.spacing.xl
+            top = if (heroVisible) NuvioTheme.spacing.none else if (cinema) 80.dp else NuvioTheme.spacing.xl,
+            bottom = if (cinema) 5.dp else NuvioTheme.spacing.xl
         ),
-        // Cinema rows end with the space kept for the focused card's caption.
-        verticalArrangement = Arrangement.spacedBy(if (cinema) NuvioTheme.spacing.sm else NuvioTheme.spacing.xxl)
+        // Cinema rows end with their own gap.
+        verticalArrangement = Arrangement.spacedBy(if (cinema) NuvioTheme.spacing.none else NuvioTheme.spacing.xxl)
     ) {
         if (heroVisible) {
             item(key = "hero_carousel", contentType = "hero") {
@@ -697,6 +937,7 @@ fun ClassicHomeContent(
                     }
                 }
                 ContinueWatchingSection(
+                    modifier = if (cinema) Modifier.padding(bottom = CinemaRowGap) else Modifier,
                     items = remember(
                         uiState.continueWatchingItems,
                         uiState.customPosterUrlPattern,
@@ -785,6 +1026,7 @@ fun ClassicHomeContent(
                     }
                 }
                 ContinueWatchingSection(
+                    modifier = if (cinema) Modifier.padding(bottom = CinemaRowGap) else Modifier,
                     items = remember(
                         uiState.upcomingItems,
                         uiState.customPosterUrlPattern,
@@ -859,158 +1101,21 @@ fun ClassicHomeContent(
             }
         }
 
-        itemsIndexed(
-            items = visibleHomeRows,
-            key = { index, item ->
-                when (item) {
-                    is HomeRow.Catalog -> {
-                        val r = item.row
-                        "${r.stableKey()}_$index"
-                    }
-                    is HomeRow.CollectionRow -> "collection_${item.collection.id}"
-                    is HomeRow.PlaceholderCatalog -> "${item.stableCatalogKey}_$index"
+        if (!cinema) {
+            itemsIndexed(
+                items = visibleHomeRows,
+                key = { index, item -> item.listKey(index) },
+                contentType = { _, item -> item.listType() }
+            ) { index, homeRow -> catalogRowContent(index, homeRow) }
+        } else {
+            visibleHomeRows.forEachIndexed { index, homeRow ->
+                item(key = homeRow.listKey(index), contentType = homeRow.listType()) {
+                    catalogRowContent(index, homeRow)
                 }
-            },
-            contentType = { _, item ->
-                when (item) {
-                    is HomeRow.Catalog -> "catalog_row"
-                    is HomeRow.CollectionRow -> "collection_row"
-                    is HomeRow.PlaceholderCatalog -> "catalog_row"
+                for (extra in cinemaExtrasAfter(index, visibleHomeRows.size)) {
+                    if (extra.isEmpty(cinemaExtras, cinemaTopics)) continue
+                    item(key = extra.key, contentType = extra.key) { extraRowContent(extra) }
                 }
-            }
-        ) { index, homeRow ->
-            when (homeRow) {
-                is HomeRow.Catalog -> {
-                    val catalogRow = homeRow.row
-                    val catalogKey = remember(catalogRow) { catalogRow.stableKey() }
-                    val currentItemKeys = remember(catalogRow) { catalogRow.stableItemKeys() }
-                    rowFocusedItemIndex[catalogKey]?.let { storedIdx ->
-                        previousRowItemKeys[catalogKey]
-                            ?.getOrNull(storedIdx)
-                            ?.let { currentItemKeys.indexOf(it) }
-                            ?.takeIf { it >= 0 && it != storedIdx }
-                            ?.let { relocatedIdx ->
-                                rowFocusedItemIndex[catalogKey] = relocatedIdx
-                                Snapshot.withoutReadObservation {
-                                    if (activeRowKeyState.value == catalogKey) {
-                                        activeRowItemIndexState.intValue = relocatedIdx
-                                        currentFocusSnapshot.itemIndex = relocatedIdx
-                                    }
-                                }
-                            }
-                    }
-                    previousRowItemKeys[catalogKey] = currentItemKeys
-                    // Match by saved row key first, fall back to index
-                    val shouldRestoreFocus = restoringFocus &&
-                        (currentFocusSnapshot.rowKey == catalogKey || index == focusState.focusedRowIndex)
-                    val shouldInitialFocusFirstCatalogRow =
-                        shouldRequestInitialFocus &&
-                            !heroVisible &&
-                            (!uiState.continueWatchingEnabled || uiState.continueWatchingItems.isEmpty()) &&
-                            index == 0
-                    val focusedItemIndex = when {
-                        shouldRestoreFocus -> focusState.focusedItemIndex
-                        shouldInitialFocusFirstCatalogRow -> 0
-                        else -> -1
-                    }
-
-                    val listState = rowStates.getOrPut(catalogKey) {
-                        LazyListState(
-                            firstVisibleItemIndex = focusState.catalogRowScrollStates[catalogKey] ?: 0
-                        )
-                    }
-                    val rowFocusRequester = rowFocusRequesters.getOrPut(catalogKey) { FocusRequester() }
-
-                    CatalogRowSection(
-                        catalogRow = catalogRow,
-                        posterCardStyle = classicCatalogPosterCardStyle,
-                        showPosterLabels = uiState.posterLabelsEnabled,
-                        showImdbRatings = uiState.homeImdbRatingsVisibility.showRatings,
-                        showAddonName = uiState.catalogAddonNameEnabled,
-                        showCatalogTypeSuffix = uiState.catalogTypeSuffixEnabled,
-                        focusedPosterBackdropExpandEnabled = uiState.focusedPosterBackdropExpandEnabled,
-                        focusedPosterBackdropExpandDelaySeconds = uiState.focusedPosterBackdropExpandDelaySeconds,
-                        focusedPosterBackdropTrailerEnabled = uiState.focusedPosterBackdropTrailerEnabled,
-                        focusedPosterBackdropTrailerMuted = uiState.focusedPosterBackdropTrailerMuted,
-                        descriptionAutoScrollEnabled = uiState.heroDescriptionAutoScrollEnabled,
-                        trailerPreviewUrls = stableTrailerPreviewUrls.value,
-                        trailerPreviewAudioUrls = stableTrailerPreviewAudioUrls.value,
-                        onRequestTrailerPreview = onRequestTrailerPreview,
-                        onItemFocus = handleMetaFocus,
-                        isItemWatched = isCatalogItemWatched,
-                        onItemLongPress = onCatalogItemLongPress,
-                        seeAllLabel = catalogSeeAllLabel,
-                        onItemClick = { id, type, addonBaseUrl ->
-                            onNavigateToDetail(id, type, addonBaseUrl)
-                        },
-                        onSeeAll = {
-                            onNavigateToCatalogSeeAll(
-                                catalogRow.catalogId,
-                                catalogRow.addonId,
-                                catalogRow.apiType
-                            )
-                        },
-                        rowFocusRequester = rowFocusRequester,
-                        listState = listState,
-                        enableRowFocusRestorer = true,
-                        focusedItemIndex = focusedItemIndex,
-                        restorerFocusedIndex = rowFocusedItemIndex[catalogKey] ?: focusedItemIndex,
-                        onItemFocused = { itemIndex ->
-                            if (!shouldRestoreFocus || itemIndex == focusedItemIndex) {
-                                if (restoringFocus) restoringFocus = false
-                                currentFocusSnapshot.rowIndex = index
-                                currentFocusSnapshot.itemIndex = itemIndex
-                                currentFocusSnapshot.rowKey = catalogKey
-                                activeRowKeyState.value = catalogKey
-                                activeRowItemIndexState.intValue = itemIndex
-                                onFocusedRowKeyChanged(catalogKey)
-                                rowFocusedItemIndex[catalogKey] = itemIndex
-                            }
-                        }
-                    )
-                }
-
-                is HomeRow.CollectionRow -> {
-                    val collectionKey = "collection_${homeRow.collection.id}"
-                    // Match by saved row key first, fall back to index
-                    val shouldRestoreCollectionFocus = restoringFocus &&
-                        (currentFocusSnapshot.rowKey == collectionKey || index == focusState.focusedRowIndex)
-                    val collectionFocusedItemIndex = if (shouldRestoreCollectionFocus) {
-                        focusState.focusedItemIndex
-                    } else {
-                        -1
-                    }
-                    val listState = rowStates.getOrPut(collectionKey) {
-                        LazyListState(
-                            firstVisibleItemIndex = focusState.catalogRowScrollStates[collectionKey] ?: 0
-                        )
-                    }
-
-                    CollectionRowSection(
-                        collection = homeRow.collection,
-                        onFolderClick = onNavigateToFolderDetail,
-                        listState = listState,
-                        posterCardStyle = classicSecondaryPosterCardStyle,
-                        focusedItemIndex = collectionFocusedItemIndex,
-                        rowFocusRequester = rowFocusRequesters.getOrPut(collectionKey) { FocusRequester() },
-                        onItemFocused = { itemIndex ->
-                            if (restoringFocus) restoringFocus = false
-                            currentFocusSnapshot.rowIndex = index
-                            currentFocusSnapshot.itemIndex = itemIndex
-                            currentFocusSnapshot.rowKey = collectionKey
-                            activeRowKeyState.value = collectionKey
-                            activeRowItemIndexState.intValue = itemIndex
-                            onFocusedRowKeyChanged(null)
-                            rowFocusedItemIndex[collectionKey] = itemIndex
-                            if (uiState.classicFocusGradientEnabled) {
-                                focusedArtwork = homeRow.collection.folders.getOrNull(itemIndex)
-                                    ?.toClassicFocusArtwork(uiState.focusedPosterBackdropExpandEnabled)
-                            }
-                        }
-                    )
-                }
-
-                is HomeRow.PlaceholderCatalog -> { }
             }
         }
     }
@@ -1084,4 +1189,24 @@ private fun CollectionFolder.toClassicFocusArtwork(useBackdrop: Boolean): Classi
         },
         seed = "$id|$title"
     )
+}
+
+private fun HomeRow.listKey(index: Int): String = when (this) {
+    is HomeRow.Catalog -> "${row.stableKey()}_$index"
+    is HomeRow.CollectionRow -> "collection_${collection.id}"
+    is HomeRow.PlaceholderCatalog -> "${stableCatalogKey}_$index"
+}
+
+private fun HomeRow.listType(): String = when (this) {
+    is HomeRow.CollectionRow -> "collection_row"
+    else -> "catalog_row"
+}
+
+private fun CinemaExtraRow.isEmpty(extras: CinemaHomeExtras?, topics: CinemaTopics?): Boolean = when (this) {
+    CinemaExtraRow.BANNER -> false
+    CinemaExtraRow.MOODS -> topics?.moods.isNullOrEmpty()
+    CinemaExtraRow.GENRES -> topics?.genres.isNullOrEmpty()
+    CinemaExtraRow.ADDONS -> extras?.addons.isNullOrEmpty()
+    CinemaExtraRow.LIBRARY -> extras?.library.isNullOrEmpty()
+    CinemaExtraRow.RECENT -> extras?.recent.isNullOrEmpty()
 }

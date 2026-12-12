@@ -135,7 +135,11 @@ fun CollectionRowSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = sideInset, end = sideInset, bottom = NuvioTheme.spacing.md),
+                .padding(
+                    start = sideInset,
+                    end = sideInset,
+                    bottom = if (LocalCinemaStyle.current) 8.dp else NuvioTheme.spacing.md
+                ),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -301,7 +305,7 @@ private fun FolderCard(
             )
         ),
         scale = CardDefaults.scale(
-            focusedScale = if (LocalCinemaStyle.current) CinemaTokens.FOCUS_SCALE else posterCardStyle.focusedScale
+            focusedScale = if (LocalCinemaStyle.current) com.nuvio.tv.ui.screens.home.cinema.CinemaCardSize.POSTER_SCALE else posterCardStyle.focusedScale
         ),
         glow = cardGlow
     ) {
