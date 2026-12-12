@@ -244,7 +244,7 @@ private fun AppIconOptionCard(
 
 internal val AppIconOption.iconResource: Int
     get() = when (this) {
-        AppIconOption.ORIGINAL -> R.mipmap.ic_launcher
+        AppIconOption.ORIGINAL -> R.drawable.cinema_icon_tile
         AppIconOption.ARCTIC_BLUE -> R.mipmap.ic_launcher_arctic_blue
         AppIconOption.EMERALD -> R.mipmap.ic_launcher_emerald
         AppIconOption.ROSE_GOLD -> R.mipmap.ic_launcher_rose_gold
@@ -254,7 +254,7 @@ internal val AppIconOption.iconResource: Int
 
 internal val AppIconOption.bannerResource: Int
     get() = when (this) {
-        AppIconOption.ORIGINAL -> R.mipmap.banner
+        AppIconOption.ORIGINAL -> R.mipmap.banner_cinema
         AppIconOption.ARCTIC_BLUE -> R.mipmap.banner_arctic_blue
         AppIconOption.EMERALD -> R.mipmap.banner_emerald
         AppIconOption.ROSE_GOLD -> R.mipmap.banner_rose_gold

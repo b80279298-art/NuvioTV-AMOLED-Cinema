@@ -72,6 +72,10 @@ import com.nuvio.tv.domain.model.CardDepthSurface
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.PosterShape
 import com.nuvio.tv.ui.theme.NuvioTheme
+import com.nuvio.tv.ui.theme.LocalCinemaStyle
+import com.nuvio.tv.ui.screens.home.LocalFastScrollActive
+import com.nuvio.tv.ui.screens.home.cinema.CinemaCaption
+import androidx.compose.runtime.snapshots.Snapshot
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.CachePolicy
@@ -130,7 +134,10 @@ fun ContentCard(
     }
     // Landscape cards are already 16:9 — expanded width equals base width (no size change).
     val expandedCardWidth = if (globalLandscape) baseCardWidth else baseCardHeight * BACKDROP_ASPECT_RATIO
-    val effectiveExpandEnabled = focusedPosterBackdropExpandEnabled
+    // Cinema rows never change a card's width, so the row stays still while focus moves.
+    val cinema = LocalCinemaStyle.current
+    val effectiveExpandEnabled = focusedPosterBackdropExpandEnabled && !cinema
+    val fastScrollActive = LocalFastScrollActive.current
 
     var isFocused by remember { mutableStateOf(false) }
     var longPressTriggered by remember { mutableStateOf(false) }
@@ -280,7 +287,7 @@ fun ContentCard(
         val imageModel = remember(imageUrl, requestWidthPx, requestHeightPx, revalidationKey) {
             val builder = ImageRequest.Builder(context)
                 .data(imageUrl)
-                .crossfade(true)
+                .crossfade(!Snapshot.withoutReadObservation { fastScrollActive.value })
                 .memoryCacheKey("${imageUrl}_${requestWidthPx}x${requestHeightPx}_v$revalidationKey")
                 .size(width = requestWidthPx, height = requestHeightPx)
             if (revalidationKey > 0) {
@@ -644,7 +651,9 @@ fun ContentCard(
         // When backdrop expand is enabled, both the labels state and the
         // expanded state share a single Column with a fixed minimum height
         // so the row never shifts vertically during the expand transition.
-        if (showLabels) {
+        if (showLabels && cinema) {
+            CinemaCaption(title = item.name, subtitle = item.releaseInfo, focused = isFocused)
+        } else if (showLabels) {
             Box(modifier = Modifier.fillMaxWidth().clipToBounds().graphicsLayer {}) {
             Column(
                 modifier = Modifier

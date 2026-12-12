@@ -1,5 +1,12 @@
 package com.nuvio.tv.ui.screens.detail
 
+import com.nuvio.tv.ui.components.cinemaGlassBorder
+import com.nuvio.tv.ui.components.cinemaEnter
+import com.nuvio.tv.ui.theme.CinemaTokens
+import com.nuvio.tv.ui.theme.LocalCinemaStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import com.nuvio.tv.core.util.formatRuntimeMinutes
 import com.nuvio.tv.ui.theme.NuvioMotion
 
@@ -99,6 +106,9 @@ import java.util.Locale
 
 private const val MAX_VISIBLE_HERO_GENRES = 6
 
+/** Where Up goes from the hero buttons: nowhere, unless a synopsis above them can be opened. */
+internal val LocalHeroActionUp = staticCompositionLocalOf { FocusRequester.Cancel }
+
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun HeroContentSection(
@@ -138,6 +148,7 @@ fun HeroContentSection(
     onTruncationChanged: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val cinema = LocalCinemaStyle.current
     val isSeriesApi = remember(meta.apiType) {
         meta.apiType.equals("series", ignoreCase = true) || meta.apiType.equals("tv", ignoreCase = true)
     }
@@ -220,6 +231,7 @@ fun HeroContentSection(
                     contentDescription = meta.name,
                     onError = { logoLoadFailed = true },
                     modifier = Modifier
+                        .cinemaEnter(0)
                         .height(logoHeight)
                         .fillMaxWidth(logoMaxWidth)
                         .padding(bottom = logoBottomPadding),
@@ -235,9 +247,13 @@ fun HeroContentSection(
                 ) {
                     Text(
                         text = meta.name,
-                        style = MaterialTheme.typography.displayMedium,
+                        style = if (cinema) {
+                            MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.Bold)
+                        } else {
+                            MaterialTheme.typography.displayMedium
+                        },
                         color = NuvioTheme.colors.TextPrimary,
-                        modifier = Modifier.padding(bottom = NuvioTheme.spacing.sm)
+                        modifier = Modifier.cinemaEnter(0).padding(bottom = NuvioTheme.spacing.sm)
                     )
                 }
             }
@@ -263,129 +279,178 @@ fun HeroContentSection(
                 exit = fadeOut(tween(NuvioMotion.tokens.durations.overlay))
             ) {
                 Column {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        PlayButton(
-                            text = if (isPlayEnabled) nextToWatch?.displayText else stringResource(R.string.playback_unavailable),
-                            enabled = isPlayEnabled,
-                            onClick = onPlayClick,
-                            onLongPress = onPlayLongPress,
-                            focusRequester = playButtonFocusRequester,
-                            restoreFocusToken = restorePlayFocusToken,
-                            onFocusRestored = {
-                                onHeroActionFocused()
-                                onPlayFocusRestored()
+                    val actions: @Composable () -> Unit = {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            PlayButton(
+                                text = if (isPlayEnabled) nextToWatch?.displayText else stringResource(R.string.playback_unavailable),
+                                enabled = isPlayEnabled,
+                                onClick = onPlayClick,
+                                onLongPress = onPlayLongPress,
+                                focusRequester = playButtonFocusRequester,
+                                restoreFocusToken = restorePlayFocusToken,
+                                onFocusRestored = {
+                                    onHeroActionFocused()
+                                    onPlayFocusRestored()
+                                }
+                            )
+
+                            ActionIconButton(
+                                icon = if (isInLibrary) Icons.Default.Bookmark else null,
+                                painter = if (!isInLibrary) {
+                                    libraryAddPainter
+                                } else {
+                                    null
+                                },
+                                contentDescription = if (isInLibrary) stringResource(R.string.hero_remove_from_library) else stringResource(R.string.hero_add_to_library),
+                                onClick = onToggleLibrary,
+                                onLongPress = onLibraryLongPress,
+                                onFocused = onHeroActionFocused
+                            )
+
+                            if (canToggleWatched) {
+                                ActionIconButton(
+                                    icon = if (isMovieWatched) {
+                                        Icons.Default.Visibility
+                                    } else {
+                                        Icons.Default.VisibilityOff
+                                    },
+                                    contentDescription = if (isMovieWatched) {
+                                        stringResource(R.string.hero_mark_unwatched)
+                                    } else {
+                                        stringResource(R.string.hero_mark_watched)
+                                    },
+                                    onClick = onToggleMovieWatched,
+                                    enabled = !isMovieWatchedPending,
+                                    selected = isMovieWatched,
+                                    toggleable = true,
+                                    selectedContainerColor = Color.White,
+                                    selectedContentColor = Color.Black,
+                                    onFocused = onHeroActionFocused
+                                )
                             }
-                        )
 
-                        ActionIconButton(
-                            icon = if (isInLibrary) Icons.Default.Bookmark else null,
-                            painter = if (!isInLibrary) {
-                                libraryAddPainter
-                            } else {
-                                null
-                            },
-                            contentDescription = if (isInLibrary) stringResource(R.string.hero_remove_from_library) else stringResource(R.string.hero_add_to_library),
-                            onClick = onToggleLibrary,
-                            onLongPress = onLibraryLongPress,
-                            onFocused = onHeroActionFocused
-                        )
+                            if (ratingState.isAvailable) {
+                                RatingActionButton(
+                                    rating = ratingState.rating,
+                                    onClick = onRateClick,
+                                    onFocused = onHeroActionFocused
+                                )
+                            }
 
-                        if (canToggleWatched) {
-                            ActionIconButton(
-                                icon = if (isMovieWatched) {
-                                    Icons.Default.Visibility
-                                } else {
-                                    Icons.Default.VisibilityOff
-                                },
-                                contentDescription = if (isMovieWatched) {
-                                    stringResource(R.string.hero_mark_unwatched)
-                                } else {
-                                    stringResource(R.string.hero_mark_watched)
-                                },
-                                onClick = onToggleMovieWatched,
-                                enabled = !isMovieWatchedPending,
-                                selected = isMovieWatched,
-                                toggleable = true,
-                                selectedContainerColor = Color.White,
-                                selectedContentColor = Color.Black,
-                                onFocused = onHeroActionFocused
-                            )
-                        }
+                            if (trailerAvailable) {
+                                ActionIconButtonPainter(
+                                    painter = trailerPainter,
+                                    contentDescription = stringResource(R.string.hero_play_trailer),
+                                    onClick = onTrailerClick,
+                                    onFocused = onHeroActionFocused
+                                )
+                            }
 
-                        if (ratingState.isAvailable) {
-                            RatingActionButton(
-                                rating = ratingState.rating,
-                                onClick = onRateClick,
-                                onFocused = onHeroActionFocused
-                            )
-                        }
-
-                        if (trailerAvailable) {
-                            ActionIconButtonPainter(
-                                painter = trailerPainter,
-                                contentDescription = stringResource(R.string.hero_play_trailer),
-                                onClick = onTrailerClick,
-                                onFocused = onHeroActionFocused
-                            )
-                        }
-
-                        if (showRandomEpisodeButton) {
-                            ActionIconButton(
-                                icon = if (episodeShuffle.enabled) Icons.Default.Stop else Icons.Default.Shuffle,
-                                contentDescription = stringResource(
-                                    if (episodeShuffle.enabled) R.string.shuffle_stop else R.string.random_episode_title
-                                ),
-                                onClick = { if (!shuffleActionPending) onRandomEpisodeClick() },
-                                focusRequester = randomEpisodeFocusRequester,
-                                onFocused = onHeroActionFocused
-                            )
+                            if (showRandomEpisodeButton) {
+                                ActionIconButton(
+                                    icon = if (episodeShuffle.enabled) Icons.Default.Stop else Icons.Default.Shuffle,
+                                    contentDescription = stringResource(
+                                        if (episodeShuffle.enabled) R.string.shuffle_stop else R.string.random_episode_title
+                                    ),
+                                    onClick = { if (!shuffleActionPending) onRandomEpisodeClick() },
+                                    focusRequester = randomEpisodeFocusRequester,
+                                    onFocused = onHeroActionFocused
+                                )
+                            }
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(NuvioTheme.spacing.lg))
-
-                    // Director/Writer line above description
-                    if (!creditLine.isNullOrBlank()) {
-                        Text(
-                            text = creditLine,
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                textDirection = creditLine.contentTextDirection()
-                            ),
-                            color = NuvioTheme.extendedColors.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.fillMaxWidth(0.6f)
-                        )
+                    if (cinema) {
+                        // Reads top to bottom: facts, synopsis, then the buttons.
+                        val synopsisFocusRequester = remember { FocusRequester() }
+                        var synopsisFocusable by remember(meta.description) { mutableStateOf(false) }
+                        Box(Modifier.cinemaEnter(1)) {
+                            MetaInfoRow(
+                                meta = meta,
+                                hideImdbRating = hideMetaInfoImdb,
+                                showFullReleaseDate = showFullReleaseDate,
+                                tmdbRating = tmdbRating
+                            )
+                        }
                         Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
-                    }
+                        if (mdbListRatings?.isEmpty() == false) {
+                            MDBListRatingsRow(ratings = mdbListRatings, order = mdbListRatingOrder)
+                            Spacer(modifier = Modifier.height(14.dp))
+                        }
 
-                    if (mdbListRatings?.isEmpty() == false) {
-                        MDBListRatingsRow(ratings = mdbListRatings, order = mdbListRatingOrder)
-                        Spacer(modifier = Modifier.height(14.dp))
-                    }
+                        meta.description?.let { description ->
+                            SynopsisDescription(
+                                description = description,
+                                onShowFullDescription = onShowFullDescription,
+                                maxLines = 3,
+                                focusRequester = synopsisFocusRequester,
+                                upFocusRequester = FocusRequester.Cancel,
+                                downFocusRequester = playButtonFocusRequester,
+                                onFocused = onHeroActionFocused,
+                                onTruncationChanged = {
+                                    synopsisFocusable = it
+                                    onTruncationChanged(it)
+                                },
+                                modifier = Modifier
+                                    .cinemaEnter(2)
+                                    .fillMaxWidth(0.5f)
+                                    .padding(bottom = NuvioTheme.spacing.md)
+                            )
+                        }
 
-                    meta.description?.let { description ->
-                        SynopsisDescription(
-                            description = description,
-                            onShowFullDescription = onShowFullDescription,
-                            upFocusRequester = playButtonFocusRequester,
-                            onFocused = onHeroActionFocused,
-                            onTruncationChanged = onTruncationChanged,
-                            modifier = Modifier
-                                .fillMaxWidth(0.6f)
-                                .padding(bottom = NuvioTheme.spacing.md)
+                        Spacer(modifier = Modifier.height(NuvioTheme.spacing.xs))
+                        Box(Modifier.cinemaEnter(3)) {
+                            CompositionLocalProvider(
+                                LocalHeroActionUp provides if (synopsisFocusable) synopsisFocusRequester else FocusRequester.Cancel
+                            ) { actions() }
+                        }
+                    } else {
+                        actions()
+
+                        Spacer(modifier = Modifier.height(NuvioTheme.spacing.lg))
+
+                        // Director/Writer line above description
+                        if (!creditLine.isNullOrBlank()) {
+                            Text(
+                                text = creditLine,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    textDirection = creditLine.contentTextDirection()
+                                ),
+                                color = NuvioTheme.extendedColors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.fillMaxWidth(0.6f)
+                            )
+                            Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
+                        }
+
+                        if (mdbListRatings?.isEmpty() == false) {
+                            MDBListRatingsRow(ratings = mdbListRatings, order = mdbListRatingOrder)
+                            Spacer(modifier = Modifier.height(14.dp))
+                        }
+
+                        meta.description?.let { description ->
+                            SynopsisDescription(
+                                description = description,
+                                onShowFullDescription = onShowFullDescription,
+                                upFocusRequester = playButtonFocusRequester,
+                                onFocused = onHeroActionFocused,
+                                onTruncationChanged = onTruncationChanged,
+                                modifier = Modifier
+                                    .fillMaxWidth(0.6f)
+                                    .padding(bottom = NuvioTheme.spacing.md)
+                            )
+                        }
+
+                        MetaInfoRow(
+                            meta = meta,
+                            hideImdbRating = hideMetaInfoImdb,
+                            showFullReleaseDate = showFullReleaseDate,
+                            tmdbRating = tmdbRating
                         )
                     }
-
-                    MetaInfoRow(
-                        meta = meta,
-                        hideImdbRating = hideMetaInfoImdb,
-                        showFullReleaseDate = showFullReleaseDate,
-                        tmdbRating = tmdbRating
-                    )
                 }
             }
         }
@@ -406,6 +471,8 @@ internal fun PlayButton(
 ) {
     var longPressTriggered by remember { mutableStateOf(false) }
     val longPressKeyTracker = rememberLongPressKeyTracker()
+    val upTarget = LocalHeroActionUp.current
+    val cinema = LocalCinemaStyle.current
     val playFallbackLabel = stringResource(R.string.hero_play)
 
     LaunchedEffect(restoreFocusToken) {
@@ -463,7 +530,7 @@ internal fun PlayButton(
                 }
                 false
             }
-            .focusProperties { up = FocusRequester.Cancel }
+            .focusProperties { up = upTarget }
             .then(
                 if (text == null) {
                     Modifier.semantics { this.contentDescription = playFallbackLabel }
@@ -472,20 +539,30 @@ internal fun PlayButton(
                 }
             ),
         colors = ButtonDefaults.colors(
-            containerColor = androidx.compose.ui.graphics.Color.White,
-            focusedContainerColor = androidx.compose.ui.graphics.Color.White,
-            contentColor = androidx.compose.ui.graphics.Color.Black,
+            containerColor = if (cinema) CinemaTokens.PlayResting else androidx.compose.ui.graphics.Color.White,
+            focusedContainerColor = if (cinema) CinemaTokens.GlassFocused else androidx.compose.ui.graphics.Color.White,
+            contentColor = if (cinema) CinemaTokens.TextPrimary else androidx.compose.ui.graphics.Color.Black,
             focusedContentColor = androidx.compose.ui.graphics.Color.Black
         ),
         shape = ButtonDefaults.shape(
             shape = RoundedCornerShape(NuvioTheme.spacing.xxl)
         ),
-        border = ButtonDefaults.border(
+        border = if (cinema) {
+            ButtonDefaults.border(
+                border = cinemaGlassBorder(RoundedCornerShape(NuvioTheme.spacing.xxl)),
+                focusedBorder = Border.None
+            )
+        } else ButtonDefaults.border(
             focusedBorder = Border(
                 border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
                 shape = RoundedCornerShape(NuvioTheme.spacing.xxl)
             )
         ),
+        scale = if (cinema) {
+            ButtonDefaults.scale(focusedScale = CinemaTokens.BUTTON_FOCUS_SCALE, pressedScale = CinemaTokens.PRESSED_SCALE)
+        } else {
+            ButtonDefaults.scale()
+        },
         contentPadding = PaddingValues(horizontal = NuvioTheme.spacing.xl, vertical = 14.dp)
     ) {
         Row(
@@ -526,6 +603,8 @@ private fun ActionIconButtonPainter(
     onFocused: () -> Unit = {},
     enabled: Boolean = true
 ) {
+    val upTarget = LocalHeroActionUp.current
+    val cinema = LocalCinemaStyle.current
     IconButton(
         onClick = onClick,
         enabled = enabled,
@@ -534,19 +613,26 @@ private fun ActionIconButtonPainter(
             .onFocusChanged { state ->
                 if (state.isFocused) onFocused()
             }
-            .focusProperties { up = FocusRequester.Cancel },
+            .focusProperties { up = upTarget },
         colors = IconButtonDefaults.colors(
-            containerColor = NuvioTheme.colors.BackgroundCard,
-            focusedContainerColor = NuvioTheme.colors.Secondary,
+            containerColor = if (cinema) CinemaTokens.GlassControl else NuvioTheme.colors.BackgroundCard,
+            focusedContainerColor = if (cinema) CinemaTokens.GlassFocused else NuvioTheme.colors.Secondary,
             contentColor = NuvioTheme.colors.TextPrimary,
-            focusedContentColor = NuvioTheme.colors.OnSecondary
+            focusedContentColor = if (cinema) CinemaTokens.TextOnLight else NuvioTheme.colors.OnSecondary
         ),
-        border = IconButtonDefaults.border(
+        border = if (cinema) {
+            IconButtonDefaults.border(border = cinemaGlassBorder(CircleShape), focusedBorder = Border.None)
+        } else IconButtonDefaults.border(
             focusedBorder = Border(
                 border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
                 shape = CircleShape
             )
         ),
+        scale = if (cinema) {
+            IconButtonDefaults.scale(focusedScale = CinemaTokens.BUTTON_FOCUS_SCALE, pressedScale = CinemaTokens.PRESSED_SCALE)
+        } else {
+            IconButtonDefaults.scale()
+        },
         shape = IconButtonDefaults.shape(
             shape = CircleShape
         )
@@ -579,6 +665,8 @@ private fun ActionIconButton(
 ) {
     var longPressTriggered by remember { mutableStateOf(false) }
     val longPressKeyTracker = rememberLongPressKeyTracker()
+    val upTarget = LocalHeroActionUp.current
+    val cinema = LocalCinemaStyle.current
 
     IconButton(
         onClick = {
@@ -627,7 +715,7 @@ private fun ActionIconButton(
                 }
                 false
             }
-            .focusProperties { up = FocusRequester.Cancel }
+            .focusProperties { up = upTarget }
             .semantics {
                 if (toggleable) {
                     role = Role.Checkbox
@@ -635,17 +723,29 @@ private fun ActionIconButton(
                 }
             },
         colors = IconButtonDefaults.colors(
-            containerColor = if (selected) selectedContainerColor else NuvioTheme.colors.BackgroundCard,
-            focusedContainerColor = NuvioTheme.colors.Secondary,
-            contentColor = if (selected) selectedContentColor else NuvioTheme.colors.TextPrimary,
-            focusedContentColor = NuvioTheme.colors.OnSecondary
+            containerColor = when {
+                cinema && selected -> CinemaTokens.GlassFillStrong
+                cinema -> CinemaTokens.GlassControl
+                selected -> selectedContainerColor
+                else -> NuvioTheme.colors.BackgroundCard
+            },
+            focusedContainerColor = if (cinema) CinemaTokens.GlassFocused else NuvioTheme.colors.Secondary,
+            contentColor = if (selected && !cinema) selectedContentColor else NuvioTheme.colors.TextPrimary,
+            focusedContentColor = if (cinema) CinemaTokens.TextOnLight else NuvioTheme.colors.OnSecondary
         ),
-        border = IconButtonDefaults.border(
+        border = if (cinema) {
+            IconButtonDefaults.border(border = cinemaGlassBorder(CircleShape), focusedBorder = Border.None)
+        } else IconButtonDefaults.border(
             focusedBorder = Border(
                 border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
                 shape = CircleShape
             )
         ),
+        scale = if (cinema) {
+            IconButtonDefaults.scale(focusedScale = CinemaTokens.BUTTON_FOCUS_SCALE, pressedScale = CinemaTokens.PRESSED_SCALE)
+        } else {
+            IconButtonDefaults.scale()
+        },
         shape = IconButtonDefaults.shape(
             shape = CircleShape
         )

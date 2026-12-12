@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.detail
 
+import com.nuvio.tv.ui.theme.CinemaTokens
+import com.nuvio.tv.ui.theme.LocalCinemaStyle
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.domain.model.CardDepthSurface
 import com.nuvio.tv.ui.components.LocalCardDepthStyle
@@ -455,6 +457,7 @@ private fun CastMemberItem(
     }
 
     var isFocused by remember { mutableStateOf(false) }
+    val cinema = LocalCinemaStyle.current
     val cardDepthStyle = LocalCardDepthStyle.current
     val labelAreaHeight = remember(density, nameStyle, characterStyle) {
         with(density) {
@@ -496,7 +499,8 @@ private fun CastMemberItem(
                 containerColor = androidx.compose.ui.graphics.Color.Transparent,
                 focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent
             ),
-            border = CardDefaults.border(
+            scale = CardDefaults.scale(focusedScale = if (cinema) CinemaTokens.FOCUS_SCALE else 1.1f),
+            border = if (cinema) CardDefaults.border(focusedBorder = Border.None) else CardDefaults.border(
                 focusedBorder = Border(
                     border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
                     shape = CircleShape

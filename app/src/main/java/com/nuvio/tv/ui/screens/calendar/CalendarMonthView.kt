@@ -405,6 +405,7 @@ private fun RowScope.MonthCell(
     LightweightCard(
         onClick = { onClick(cell) },
         shape = shape,
+        cinemaLift = false,
         containerColor = containerColor,
         focusedBorder = Border(border = NuvioTheme.focusRing.border(2.dp), shape = shape),
         modifier = Modifier

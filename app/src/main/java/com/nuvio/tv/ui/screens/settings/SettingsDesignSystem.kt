@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.components.cinemaFill
+import com.nuvio.tv.ui.theme.LocalCinemaStyle
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.annotation.RawRes
@@ -161,7 +163,12 @@ internal fun settingsTallRowShape(): RoundedCornerShape =
     if (isFlatSettingsStyle()) settingsRowShape() else RoundedCornerShape(SettingsSecondaryCardRadius)
 
 @Composable
-internal fun settingsRowColors(): CardColors = if (isFlatSettingsStyle()) {
+internal fun settingsRowColors(): CardColors = if (LocalCinemaStyle.current) {
+    CardDefaults.colors(
+        containerColor = if (isFlatSettingsStyle()) Color.Transparent else Color.White.copy(alpha = 0.05f),
+        focusedContainerColor = Color.White.copy(alpha = 0.2f)
+    )
+} else if (isFlatSettingsStyle()) {
     CardDefaults.colors(
         containerColor = Color.Transparent,
         focusedContainerColor = settingsFocusFillColor()
@@ -177,7 +184,7 @@ internal fun settingsRowColors(): CardColors = if (isFlatSettingsStyle()) {
 internal fun settingsRowBorder(
     contentAlpha: Float = 1f,
     shape: RoundedCornerShape = settingsRowShape()
-): CardBorder = if (isFlatSettingsStyle()) {
+): CardBorder = if (isFlatSettingsStyle() || LocalCinemaStyle.current) {
     CardDefaults.border(border = Border.None, focusedBorder = Border.None)
 } else {
     CardDefaults.border(
@@ -258,7 +265,7 @@ internal fun SettingsBrandPanel(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(SettingsContainerRadius))
-            .background(NuvioTheme.colors.BackgroundElevated)
+            .background(cinemaFill(NuvioTheme.colors.BackgroundElevated, Color.White.copy(alpha = 0.06f)))
             .border(
                 width = NuvioTheme.spacing.hairline,
                 color = NuvioTheme.colors.Border,
@@ -346,7 +353,7 @@ internal fun SettingsWorkspaceSurface(
         Box(
             modifier = modifier
                 .clip(RoundedCornerShape(SettingsContainerRadius))
-                .background(NuvioTheme.colors.BackgroundElevated)
+                .background(cinemaFill(NuvioTheme.colors.BackgroundElevated, Color.White.copy(alpha = 0.06f)))
                 .border(
                     width = NuvioTheme.spacing.hairline,
                     color = NuvioTheme.colors.Border,
@@ -372,6 +379,7 @@ internal fun SettingsRailButton(
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val zen = isFlatSettingsStyle()
+    val cinema = LocalCinemaStyle.current
     val railShape = if (zen) SettingsZenRowShape else RoundedCornerShape(SettingsPillRadius)
     val appliedModifier = if (focusRequester != null) {
         modifier.focusRequester(focusRequester)
@@ -401,12 +409,13 @@ internal fun SettingsRailButton(
         colors = CardDefaults.colors(
             containerColor = when {
                 zen -> Color.Transparent
+                cinema -> if (showSelected) Color.White.copy(alpha = 0.14f) else Color.Transparent
                 showSelected -> NuvioTheme.colors.BackgroundCard
                 else -> NuvioTheme.colors.Background
             },
-            focusedContainerColor = if (zen) settingsFocusFillColor() else NuvioTheme.colors.BackgroundCard
+            focusedContainerColor = if (zen) settingsFocusFillColor() else cinemaFill(NuvioTheme.colors.BackgroundCard, Color.White.copy(alpha = 0.22f))
         ),
-        border = if (zen) {
+        border = if (zen || cinema) {
             CardDefaults.border(border = Border.None, focusedBorder = Border.None)
         } else {
             CardDefaults.border(
@@ -609,6 +618,7 @@ internal fun SettingsDetailHeader(
     subtitle: String,
     modifier: Modifier = Modifier
 ) {
+    if (LocalSettingsTitleShown.current) return
     when (NuvioTheme.settingsUiStyle) {
         SettingsUiStyle.ZEN -> Column(
             modifier = modifier
@@ -669,6 +679,33 @@ internal fun SettingsGroupCard(
     subtitle: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    if (LocalCinemaStyle.current) {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (!title.isNullOrBlank()) {
+                Text(
+                    text = title.uppercase(),
+                    style = cinemaRowTextStyle().copy(fontWeight = FontWeight.Normal),
+                    color = Color.White.copy(alpha = 0.5f),
+                    modifier = Modifier.padding(start = 5.dp, top = 14.dp)
+                )
+            }
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = NuvioTheme.colors.TextTertiary,
+                    modifier = Modifier.padding(start = 6.dp)
+                )
+            }
+            content()
+        }
+        return
+    }
     when (NuvioTheme.settingsUiStyle) {
         SettingsUiStyle.ZEN, SettingsUiStyle.HORIZON -> Column(
             modifier = modifier
@@ -708,7 +745,7 @@ internal fun SettingsGroupCard(
             modifier = modifier
                 .fillMaxWidth()
                 .clip(settingsGroupShape())
-                .background(NuvioTheme.colors.BackgroundCard)
+                .background(cinemaFill(NuvioTheme.colors.BackgroundCard, Color.White.copy(alpha = 0.06f)))
                 .border(
                     width = NuvioTheme.spacing.hairline,
                     color = NuvioTheme.colors.Border,
@@ -749,16 +786,20 @@ internal fun SettingsToggleRow(
     titleTrailingIconTint: Color = NuvioTheme.colors.TextPrimary,
     expandSubtitleOnFocus: Boolean = false
 ) {
+    val cinema = LocalCinemaStyle.current
+    val helpBeside = cinema && LocalSettingsHelp.current != null
     val contentAlpha = if (enabled) 1f else 0.4f
     var isFocused by remember { mutableStateOf(false) }
 
-    Card(
+    SettingsRowCard(
+        focused = isFocused,
+        help = subtitle,
         onClick = {
             if (enabled) onToggle()
         },
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 62.dp)
+            .heightIn(min = if (cinema) CinemaRowHeight else 62.dp)
             .focusProperties { canFocus = enabled }
             .semantics {
                 if (!enabled) disabled()
@@ -780,7 +821,7 @@ internal fun SettingsToggleRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = NuvioTheme.spacing.md),
+                .padding(horizontal = if (cinema) 15.dp else 18.dp, vertical = if (cinema) 7.dp else NuvioTheme.spacing.md),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -788,7 +829,7 @@ internal fun SettingsToggleRow(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = if (cinema) cinemaRowTextStyle() else MaterialTheme.typography.bodyLarge,
                         color = NuvioTheme.colors.TextPrimary.copy(alpha = contentAlpha),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -804,7 +845,7 @@ internal fun SettingsToggleRow(
                         )
                     }
                 }
-                if (!subtitle.isNullOrBlank()) {
+                if (!subtitle.isNullOrBlank() && !helpBeside) {
                     Spacer(modifier = Modifier.height(NuvioTheme.spacing.xxs))
                     Text(
                         text = subtitle,
@@ -841,13 +882,17 @@ internal fun SettingsActionRow(
     leadingArtworkSize: Dp = NuvioTheme.spacing.xl,
     valueColor: Color = NuvioTheme.colors.TextSecondary
 ) {
+    val cinema = LocalCinemaStyle.current
+    val helpBeside = cinema && LocalSettingsHelp.current != null
     val contentAlpha = if (enabled) 1f else 0.4f
     var isFocused by remember { mutableStateOf(false) }
 
-    Card(
+    SettingsRowCard(
+        focused = isFocused,
+        help = subtitle,
         onClick = { if (enabled) onClick() },
         modifier = modifier
-            .padding(top = NuvioTheme.spacing.xxs, bottom = NuvioTheme.spacing.xxs)
+            .padding(vertical = if (cinema) 0.dp else NuvioTheme.spacing.xxs)
             .fillMaxWidth()
             .focusProperties { canFocus = enabled }
             .semantics {
@@ -869,8 +914,8 @@ internal fun SettingsActionRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 62.dp)
-                .padding(horizontal = 18.dp, vertical = NuvioTheme.spacing.md),
+                .heightIn(min = if (cinema) CinemaRowHeight else 62.dp)
+                .padding(horizontal = if (cinema) 15.dp else 18.dp, vertical = if (cinema) 7.dp else NuvioTheme.spacing.md),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (leadingRawIconRes != null) {
@@ -891,7 +936,7 @@ internal fun SettingsActionRow(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = if (cinema) cinemaRowTextStyle() else MaterialTheme.typography.bodyLarge,
                         color = NuvioTheme.colors.TextPrimary.copy(alpha = contentAlpha),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -907,7 +952,7 @@ internal fun SettingsActionRow(
                         )
                     }
                 }
-                if (!subtitle.isNullOrBlank()) {
+                if (!subtitle.isNullOrBlank() && !helpBeside) {
                     Spacer(modifier = Modifier.height(NuvioTheme.spacing.xxs))
                     Text(
                         text = subtitle,
@@ -923,11 +968,11 @@ internal fun SettingsActionRow(
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
                     text = value,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = valueColor.copy(alpha = contentAlpha),
+                    style = if (cinema) cinemaRowTextStyle() else MaterialTheme.typography.labelLarge,
+                    color = (if (cinema && isFocused) NuvioTheme.colors.TextSecondary else valueColor).copy(alpha = contentAlpha),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 260.dp)
+                    modifier = Modifier.widthIn(max = if (cinema) 190.dp else 260.dp)
                 )
             }
 
@@ -1297,6 +1342,10 @@ internal fun SettingsTogglePill(
     enabled: Boolean
 ) {
     val alpha = if (enabled) 1f else 0.35f
+    if (LocalCinemaStyle.current) {
+        CinemaSwitchValue(checked, alpha)
+        return
+    }
     val zen = isFlatSettingsStyle()
     val trackColor = when {
         zen && checked -> NuvioTheme.colors.Secondary.copy(alpha = 0.9f * alpha)

@@ -1,6 +1,11 @@
 package com.nuvio.tv.ui.screens.home
 
 import com.nuvio.tv.ui.theme.NuvioTheme
+import com.nuvio.tv.ui.theme.CinemaTokens
+import com.nuvio.tv.ui.components.LocalLibraryMembershipLookup
+import com.nuvio.tv.ui.screens.home.cinema.CinemaHero
+import com.nuvio.tv.ui.screens.home.cinema.CinemaHeroBackdrop
+import androidx.compose.ui.platform.LocalConfiguration
 
 import androidx.activity.compose.BackHandler
 import com.nuvio.tv.LocalContentFocusRequester
@@ -85,10 +90,17 @@ private const val CLASSIC_CATALOG_POSTER_SCALE = 1.35f
 private const val CLASSIC_SECONDARY_ROW_POSTER_SCALE = 1.2f
 private val CLASSIC_ROW_HEADER_FOCUS_INSET = 85.dp
 private val CLASSIC_IMMERSIVE_FADE_DISTANCE = 180.dp
+private val CINEMA_ROW_FOCUS_INSET = 172.dp
+/** How much of the screen below the hero shows the first row. */
+private val CINEMA_ROWS_PEEK = 84.dp
 
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun ClassicHomeContent(
+    /** Draws the Cinema look on the same rows, focus and loading logic. */
+    cinema: Boolean = false,
+    onHeroPlay: (MetaPreview) -> Unit = {},
+    onHeroToggleLibrary: (MetaPreview) -> Unit = {},
     uiState: HomeUiState,
     posterCardStyle: PosterCardStyle,
     focusState: HomeScreenFocusState,
@@ -96,6 +108,7 @@ fun ClassicHomeContent(
     trailerPreviewAudioUrls: Map<String, String>,
     onNavigateToDetail: (String, String, String) -> Unit,
     onContinueWatchingClick: (ContinueWatchingItem) -> Unit,
+    onContinueWatchingPlay: (ContinueWatchingItem) -> Unit = onContinueWatchingClick,
     onContinueWatchingStartFromBeginning: (ContinueWatchingItem) -> Unit = {},
     onContinueWatchingPlayManually: (ContinueWatchingItem) -> Unit = {},
     showContinueWatchingManualPlayOption: Boolean = false,
@@ -115,8 +128,8 @@ fun ClassicHomeContent(
 ) {
     val defaultBringIntoViewSpec = LocalBringIntoViewSpec.current
     val density = LocalDensity.current
-    val classicCatalogPosterCardStyle = remember(posterCardStyle) {
-        posterCardStyle.copy(
+    val classicCatalogPosterCardStyle = remember(posterCardStyle, cinema) {
+        if (cinema) posterCardStyle else posterCardStyle.copy(
             width = posterCardStyle.width * CLASSIC_CATALOG_POSTER_SCALE,
             height = posterCardStyle.height * CLASSIC_CATALOG_POSTER_SCALE
         )
@@ -130,15 +143,16 @@ fun ClassicHomeContent(
     val classicLandscapeCatalogWidth = classicCatalogPosterCardStyle.height
     val classicLandscapeCatalogHeight = classicLandscapeCatalogWidth / (16f / 9f)
     val globalLandscape = LocalLandscapePosterMode.current
+    val cinemaLandscapeCw = cinema && uiState.continueWatchingCardStyle == ContinueWatchingCardStyle.CARD
     val classicContinueWatchingCardWidth = remember(classicCatalogPosterCardStyle, classicSecondaryPosterCardStyle, uiState.continueWatchingCardStyle, globalLandscape) {
-        when (uiState.continueWatchingCardStyle) {
+        if (cinemaLandscapeCw) CinemaTokens.ContinueWatchingWidth else when (uiState.continueWatchingCardStyle) {
             ContinueWatchingCardStyle.POSTER -> if (globalLandscape) classicLandscapeCatalogWidth else classicCatalogPosterCardStyle.width
             ContinueWatchingCardStyle.WIDE -> if (globalLandscape) classicLandscapeCatalogWidth else classicSecondaryPosterCardStyle.width * 2.5f
             ContinueWatchingCardStyle.CARD -> if (globalLandscape) classicLandscapeCatalogWidth else classicSecondaryPosterCardStyle.width * (16f / 9f)
         }
     }
     val classicContinueWatchingImageHeight = remember(classicCatalogPosterCardStyle, classicSecondaryPosterCardStyle, uiState.continueWatchingCardStyle, globalLandscape) {
-        when (uiState.continueWatchingCardStyle) {
+        if (cinemaLandscapeCw) CinemaTokens.ContinueWatchingHeight else when (uiState.continueWatchingCardStyle) {
             ContinueWatchingCardStyle.POSTER -> if (globalLandscape) classicLandscapeCatalogHeight else classicCatalogPosterCardStyle.height
             ContinueWatchingCardStyle.WIDE -> if (globalLandscape) classicLandscapeCatalogHeight else classicSecondaryPosterCardStyle.width * 2.5f * 0.4f
             ContinueWatchingCardStyle.CARD -> if (globalLandscape) classicLandscapeCatalogHeight else classicSecondaryPosterCardStyle.width
@@ -163,7 +177,9 @@ fun ClassicHomeContent(
         prefetchStrategy = nestedPrefetchStrategy
     )
     val verticalBringIntoViewSpec = remember(density, defaultBringIntoViewSpec, columnListState) {
-        val topInsetPx = with(density) { CLASSIC_ROW_HEADER_FOCUS_INSET.toPx() }
+        val topInsetPx = with(density) {
+            (if (cinema) CINEMA_ROW_FOCUS_INSET else CLASSIC_ROW_HEADER_FOCUS_INSET).toPx()
+        }
         @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
         object : BringIntoViewSpec {
             override val scrollAnimationSpec: AnimationSpec<Float> =
@@ -490,6 +506,18 @@ fun ClassicHomeContent(
         derivedStateOf { immersiveBackdropAlpha.value > 0f }
     }
     val backgroundColor = NuvioTheme.colors.Background
+    val cinemaHeroHeight = LocalConfiguration.current.screenHeightDp.dp - CINEMA_ROWS_PEEK
+    // 0 with the hero in view, 1 once the first row has taken over. Read only while drawing.
+    val cinemaHeroFraction = remember(columnListState, density, cinemaHeroHeight) {
+        val travelPx = with(density) { cinemaHeroHeight.toPx() } * 0.75f
+        derivedStateOf {
+            if (columnListState.firstVisibleItemIndex > 0) {
+                1f
+            } else {
+                (columnListState.firstVisibleItemScrollOffset / travelPx).coerceIn(0f, 1f)
+            }
+        }
+    }
     CompositionLocalProvider(
         LocalBringIntoViewSpec provides verticalBringIntoViewSpec,
         LocalFastScrollActive provides isFastScrollingState,
@@ -500,13 +528,25 @@ fun ClassicHomeContent(
             .fillMaxSize()
             .background(backgroundColor)
     ) {
-    if (heroVisible) {
+    if (heroVisible && cinema) {
+        val latestHeroItems by rememberUpdatedState(uiState.heroItems)
+        CinemaHeroBackdrop(
+            activeItem = { activeHeroItem },
+            nextItem = {
+                val heroItems = latestHeroItems
+                val index = heroItems.indexOfFirst { it.id == activeHeroItem?.id }
+                if (index >= 0 && heroItems.size > 1) heroItems[(index + 1) % heroItems.size] else null
+            },
+            scrollFraction = cinemaHeroFraction,
+            background = backgroundColor
+        )
+    } else if (heroVisible) {
         ClassicImmersiveHeroBackdrop(
             activeHeroItemProvider = { activeHeroItem },
             immersiveBackdropVisible = immersiveBackdropVisible
         )
     }
-    Box(
+    if (!cinema) Box(
         modifier = Modifier
             .fillMaxSize()
             .drawBehind {
@@ -588,12 +628,40 @@ fun ClassicHomeContent(
                     null // Classic uses imperative requestFocus
                 },
             ),
-        contentPadding = PaddingValues(top = if (heroVisible) NuvioTheme.spacing.none else NuvioTheme.spacing.xl, bottom = NuvioTheme.spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xxl)
+        contentPadding = PaddingValues(
+            top = if (heroVisible) NuvioTheme.spacing.none else if (cinema) 48.dp else NuvioTheme.spacing.xl,
+            bottom = if (cinema) 64.dp else NuvioTheme.spacing.xl
+        ),
+        // Cinema rows end with the space kept for the focused card's caption.
+        verticalArrangement = Arrangement.spacedBy(if (cinema) NuvioTheme.spacing.sm else NuvioTheme.spacing.xxl)
     ) {
         if (heroVisible) {
             item(key = "hero_carousel", contentType = "hero") {
-                HeroCarousel(
+                if (cinema) {
+                    val libraryLookup = LocalLibraryMembershipLookup.current
+                    CinemaHero(
+                        items = uiState.heroItems.asStable(),
+                        height = cinemaHeroHeight,
+                        initialActiveIndex = savedHeroIndex.intValue,
+                        showImdbRatings = uiState.homeImdbRatingsVisibility.showRatings,
+                        isInLibrary = { item ->
+                            uiState.posterLibraryMembership[homeItemStatusKey(item.id, item.apiType)]
+                                ?: libraryLookup.value.contains(item.id, item.apiType)
+                        },
+                        scrollFraction = cinemaHeroFraction,
+                        onPlay = onHeroPlay,
+                        onToggleLibrary = onHeroToggleLibrary,
+                        onOpenDetails = { item -> onNavigateToDetail(item.id, item.apiType, "") },
+                        onItemFocus = handleHeroFocus,
+                        onActiveItemChanged = { item ->
+                            activeHeroItem = item
+                            val idx = uiState.heroItems.indexOfFirst { it.id == item.id }
+                            if (idx >= 0) savedHeroIndex.intValue = idx
+                        },
+                        onFocusChanged = {},
+                        focusRequester = heroFocusRequester
+                    )
+                } else HeroCarousel(
                     items = uiState.heroItems.asStable(),
                     focusRequester = if (shouldRequestInitialFocus || shouldRestoreHeroFocus) heroFocusRequester else null,
                     showImdbRatings = uiState.homeImdbRatingsVisibility.showRatings,
@@ -641,6 +709,7 @@ fun ClassicHomeContent(
                     onItemClick = { item ->
                         onContinueWatchingClick(item)
                     },
+                    onPlayItem = onContinueWatchingPlay,
                     onStartFromBeginning = onContinueWatchingStartFromBeginning,
                     showManualPlayOption = showContinueWatchingManualPlayOption,
                     onPlayManually = onContinueWatchingPlayManually,
@@ -729,6 +798,7 @@ fun ClassicHomeContent(
                     onItemClick = { item ->
                         onContinueWatchingClick(item)
                     },
+                    onPlayItem = onContinueWatchingPlay,
                     onStartFromBeginning = onContinueWatchingStartFromBeginning,
                     showManualPlayOption = showContinueWatchingManualPlayOption,
                     onPlayManually = onContinueWatchingPlayManually,

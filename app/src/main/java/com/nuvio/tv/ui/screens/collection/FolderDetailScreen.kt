@@ -970,9 +970,10 @@ private fun FollowLayoutContent(
     val loadMoreLabel = stringResource(R.string.action_load_more)
 
     when (uiState.homeLayout) {
-        HomeLayout.CLASSIC -> {
-            val classicPosterCardStyle = remember(posterCardStyle) {
-                val scale = 1.35f // matches CLASSIC_CATALOG_POSTER_SCALE in ClassicHomeContent
+        HomeLayout.CLASSIC, HomeLayout.CINEMA -> {
+            val classicPosterCardStyle = remember(posterCardStyle, uiState.homeLayout) {
+                // Classic matches CLASSIC_CATALOG_POSTER_SCALE in ClassicHomeContent; Cinema is unscaled.
+                val scale = if (uiState.homeLayout == HomeLayout.CINEMA) 1f else 1.35f
                 posterCardStyle.copy(
                     width = posterCardStyle.width * scale,
                     height = posterCardStyle.height * scale

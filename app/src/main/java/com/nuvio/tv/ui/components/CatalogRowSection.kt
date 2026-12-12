@@ -1,8 +1,20 @@
 package com.nuvio.tv.ui.components
 
+import androidx.compose.ui.layout.onSizeChanged
+import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 
 import com.nuvio.tv.ui.theme.NuvioTheme
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import coil3.request.ImageRequest
+import coil3.SingletonImageLoader
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.snapshotFlow
+import com.nuvio.tv.ui.theme.LocalCinemaStyle
+import com.nuvio.tv.ui.theme.CinemaTokens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.draw.clip
@@ -279,7 +291,10 @@ fun CatalogRowSection(
         else if (showCatalogTypeSuffix && typeLabel.isNotEmpty()) "$formattedName - $typeLabel" else formattedName
     }
 
-    Column(modifier = modifier.fillMaxWidth().then(
+    val cinema = LocalCinemaStyle.current
+    val rowFocused = remember { mutableStateOf(false) }
+    val sideInset = if (LocalCinemaStyle.current) CinemaTokens.SideMargin else NuvioTheme.spacing.xxxl
+    Column(modifier = modifier.fillMaxWidth().onFocusChanged { rowFocused.value = it.hasFocus }.then(
         if (blockingFocusExit.value) {
             Modifier.focusProperties {
                 up = FocusRequester.Cancel
@@ -290,21 +305,22 @@ fun CatalogRowSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = NuvioTheme.spacing.xxxl, end = NuvioTheme.spacing.xxxl, bottom = NuvioTheme.spacing.md),
+                .padding(start = sideInset, end = sideInset, bottom = NuvioTheme.spacing.md),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs)) {
                 Text(
                     text = catalogTitle.ifBlank { " " },
-                    style = MaterialTheme.typography.headlineMedium.copy(
+                    style = (if (cinema) cinemaRowTitleStyle() else MaterialTheme.typography.headlineMedium).copy(
                         textDirection = catalogTitle.contentTextDirection()
                     ),
+                    modifier = Modifier.rowTitleMotion(rowFocused),
                     color = if (catalogTitle.isBlank()) Color.Transparent else NuvioTheme.colors.TextPrimary,
                     maxLines = 3,
                     overflow = TextOverflow.Clip
                 )
-                if (showAddonName) {
+                if (showAddonName && !cinema) {
                     val addonText = if (catalogTitle.isBlank()) " " else stringResource(R.string.catalog_from_addon, catalogRow.addonName)
                     Text(
                         text = addonText,
@@ -321,13 +337,15 @@ fun CatalogRowSection(
         val defaultBringIntoViewSpec = LocalBringIntoViewSpec.current
         val layoutDirection = LocalLayoutDirection.current
         val isRtl = layoutDirection == LayoutDirection.Rtl
-        val horizontalBringIntoViewSpec = remember(density, defaultBringIntoViewSpec, isRtl) {
-            val startPx = with(density) { NuvioTheme.spacing.xxxl.roundToPx() }
+        val cinemaScroll = LocalCinemaStyle.current
+        val horizontalBringIntoViewSpec = remember(density, defaultBringIntoViewSpec, isRtl, cinemaScroll) {
+            val startPx = with(density) { sideInset.roundToPx() }
             @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
             object : BringIntoViewSpec {
                 override val scrollAnimationSpec: AnimationSpec<Float> =
                     defaultBringIntoViewSpec.scrollAnimationSpec
                 override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+                    if (cinemaScroll) return CinemaTokens.rowScrollDistance(offset, size, containerSize, startPx.toFloat())
                     val childSize = kotlin.math.abs(size)
                     if (isRtl) {
                         val childSmallerThanParent = childSize <= containerSize
@@ -355,6 +373,10 @@ fun CatalogRowSection(
             rememberPlaceholderShimmerOffsetState(label = "classicPlaceholderShimmer")
         } else {
             null
+        }
+
+        if (cinema) {
+            CinemaPosterPrefetch(catalogRow.items, listState, posterCardStyle)
         }
 
         CompositionLocalProvider(LocalBringIntoViewSpec provides horizontalBringIntoViewSpec) {
@@ -387,8 +409,8 @@ fun CatalogRowSection(
                     }
                 }
                 .focusGroup(),
-            contentPadding = PaddingValues(start = NuvioTheme.spacing.xxxl, end = 200.dp),
-            horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.lg)
+            contentPadding = PaddingValues(start = sideInset, end = if (cinemaScroll) sideInset else 200.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (cinema) CinemaTokens.CardGap else NuvioTheme.spacing.lg)
         ) {
             itemsIndexed(
                 items = catalogRow.items,
@@ -527,12 +549,14 @@ fun CatalogRowSection(
                             focusedContainerColor = NuvioTheme.colors.BackgroundCard
                         ),
                         border = CardDefaults.border(
-                            focusedBorder = Border(
+                            focusedBorder = if (cinema) Border.None else Border(
                                 border = NuvioTheme.focusRing.border(posterCardStyle.focusedBorderWidth),
                                 shape = seeAllCardShape
                             )
                         ),
-                        scale = CardDefaults.scale(focusedScale = posterCardStyle.focusedScale)
+                        scale = CardDefaults.scale(
+                            focusedScale = if (cinema) CinemaTokens.FOCUS_SCALE else posterCardStyle.focusedScale
+                        )
                     ) {
                         Box(
                             modifier = Modifier
@@ -568,5 +592,85 @@ fun CatalogRowSection(
             }
         }
         } // CompositionLocalProvider
+    }
+}
+
+/**
+ * Only the row in use has a bright title, and it steps up when the raised card is right below it.
+ * Both are read while drawing, so moving focus costs no layout.
+ */
+@Composable
+internal fun Modifier.rowTitleMotion(focused: androidx.compose.runtime.State<Boolean>): Modifier {
+    if (!LocalCinemaStyle.current) return this
+    val bright = remember { androidx.compose.animation.core.Animatable(0f) }
+    val rise = remember { androidx.compose.animation.core.Animatable(0f) }
+    val right = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val marginPx = with(LocalDensity.current) { CinemaTokens.SideMargin.toPx() }
+    LaunchedEffect(focused, marginPx) {
+        launch {
+            androidx.compose.runtime.snapshotFlow { focused.value }
+                .collectLatest { bright.animateTo(if (it) 1f else 0f, CinemaTokens.cardLift) }
+        }
+        androidx.compose.runtime.snapshotFlow {
+            focused.value && CinemaMenuAnchor.focusedLeft.floatValue < right.floatValue
+        }.collectLatest { rise.animateTo(if (it) 1f else 0f, CinemaTokens.cardLift) }
+    }
+    return this
+        .onSizeChanged { right.floatValue = marginPx + it.width }
+        .graphicsLayer {
+            alpha = 0.55f + 0.45f * bright.value
+            translationY = -9.dp.toPx() * rise.value
+            compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
+        }
+}
+
+/** Row titles on the Cinema home: about 16 sp, semibold. */
+@Composable
+internal fun cinemaRowTitleStyle(): androidx.compose.ui.text.TextStyle =
+    MaterialTheme.typography.titleLarge.copy(
+        fontSize = 16.sp,
+        lineHeight = 21.sp,
+        fontWeight = FontWeight.SemiBold
+    )
+
+private const val POSTER_PREFETCH_COUNT = 6
+
+/**
+ * Decodes the next few posters past the edge of the row once it comes to rest, under the same
+ * memory cache key [ContentCard] uses, so they are ready when the row moves on.
+ */
+@Composable
+private fun CinemaPosterPrefetch(
+    items: List<MetaPreview>,
+    listState: LazyListState,
+    posterCardStyle: PosterCardStyle
+) {
+    if (LocalLandscapePosterMode.current) return
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    LaunchedEffect(items, listState, posterCardStyle) {
+        val widthPx = with(density) { posterCardStyle.width.roundToPx() }.coerceAtLeast(1)
+        val heightPx = with(density) { posterCardStyle.height.roundToPx() }.coerceAtLeast(1)
+        val loader = SingletonImageLoader.get(context)
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
+            .collectLatest { last ->
+                if (last < 0) return@collectLatest
+                delay(250)
+                for (index in last + 1..last + POSTER_PREFETCH_COUNT) {
+                    val item = items.getOrNull(index) ?: return@collectLatest
+                    val url = item.poster
+                    if (item.posterShape != PosterShape.POSTER || url.isNullOrBlank() ||
+                        url == PLACEHOLDER_IMAGE_URL
+                    ) continue
+                    // One at a time: leaving the row cancels the rest.
+                    loader.execute(
+                        ImageRequest.Builder(context)
+                            .data(url)
+                            .memoryCacheKey("${url}_${widthPx}x${heightPx}_v0")
+                            .size(widthPx, heightPx)
+                            .build()
+                    )
+                }
+            }
     }
 }

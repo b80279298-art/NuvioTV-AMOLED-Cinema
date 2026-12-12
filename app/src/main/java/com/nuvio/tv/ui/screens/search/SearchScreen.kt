@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.search
 
+import com.nuvio.tv.ui.components.cinemaFill
 import com.nuvio.tv.ui.util.isRtlLayout
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.screens.home.HeroBackdropState
@@ -1041,7 +1042,7 @@ private fun RecentSearchesSection(
                         down = firstSearchFocusRequester
                     },
                 colors = ButtonDefaults.colors(
-                    containerColor = NuvioTheme.colors.BackgroundCard,
+                    containerColor = cinemaFill(NuvioTheme.colors.BackgroundCard),
                     contentColor = NuvioTheme.colors.TextPrimary,
                     focusedContainerColor = NuvioTheme.colors.FocusBackground,
                     focusedContentColor = NuvioTheme.colors.Primary
@@ -1101,7 +1102,7 @@ private fun RecentSearchesSection(
                                 )
                             },
                         colors = ButtonDefaults.colors(
-                            containerColor = NuvioTheme.colors.BackgroundCard,
+                            containerColor = cinemaFill(NuvioTheme.colors.BackgroundCard),
                             contentColor = NuvioTheme.colors.TextPrimary,
                             focusedContainerColor = NuvioTheme.colors.FocusBackground,
                             focusedContentColor = NuvioTheme.colors.Primary
@@ -1430,8 +1431,8 @@ private fun SearchInputField(
                 textDirection = TextDirection.Content
             ),
             colors = TextFieldDefaults.colors(
-                focusedContainerColor = NuvioTheme.colors.BackgroundCard,
-                unfocusedContainerColor = NuvioTheme.colors.BackgroundCard,
+                focusedContainerColor = cinemaFill(NuvioTheme.colors.BackgroundCard),
+                unfocusedContainerColor = cinemaFill(NuvioTheme.colors.BackgroundCard),
                 focusedIndicatorColor = NuvioTheme.colors.FocusRing,
                 unfocusedIndicatorColor = NuvioTheme.colors.Border,
                 focusedTextColor = NuvioTheme.colors.TextPrimary,

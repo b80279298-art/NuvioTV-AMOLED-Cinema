@@ -66,6 +66,10 @@ import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import androidx.compose.ui.res.painterResource
+import com.nuvio.tv.ui.components.glass
+import com.nuvio.tv.ui.theme.CinemaTokens
+import com.nuvio.tv.ui.theme.LocalCinemaStyle
 import com.nuvio.tv.BuildConfig
 import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.AuthState
@@ -175,35 +179,11 @@ fun AuthQrSignInScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
-            .authGradientBackground()
+            .then(if (LocalCinemaStyle.current) Modifier.cinemaAuthBackground() else Modifier.authGradientBackground())
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize(),
-        ) {
-            AuthQrBrandPanel(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .padding(start = 56.dp, end = 56.dp),
-                isSignedIn = isSignedIn,
-                fullAccount = fullAccount,
-                useEmailLogin = useEmailLogin
-            )
-
+        val loginPane: @Composable (Modifier) -> Unit = { paneModifier ->
             AuthQrLoginPane(
-                modifier = Modifier
-                    .width(460.dp)
-                    .fillMaxHeight()
-                    .background(AuthPaneBackground)
-                    .drawBehind {
-                        drawLine(
-                            color = AuthPaneBorder,
-                            start = Offset(0f, 0f),
-                            end = Offset(0f, size.height),
-                            strokeWidth = 1.dp.toPx()
-                        )
-                    },
+                modifier = paneModifier,
                 uiState = uiState,
                 isSignedIn = isSignedIn,
                 isOnboardingMode = isOnboardingMode,
@@ -225,6 +205,46 @@ fun AuthQrSignInScreen(
                 },
                 initialFocusRequester = loginFocusRequester
             )
+        }
+        if (LocalCinemaStyle.current) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .width(480.dp)
+                    .glass(RoundedCornerShape(CinemaTokens.PanelRadius))
+            ) {
+                loginPane(Modifier.fillMaxWidth().padding(vertical = 20.dp))
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize(),
+            ) {
+                AuthQrBrandPanel(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .padding(start = 56.dp, end = 56.dp),
+                    isSignedIn = isSignedIn,
+                    fullAccount = fullAccount,
+                    useEmailLogin = useEmailLogin
+                )
+
+                loginPane(
+                    Modifier
+                        .width(460.dp)
+                        .fillMaxHeight()
+                        .background(AuthPaneBackground)
+                        .drawBehind {
+                            drawLine(
+                                color = AuthPaneBorder,
+                                start = Offset(0f, 0f),
+                                end = Offset(0f, size.height),
+                                strokeWidth = 1.dp.toPx()
+                            )
+                        }
+                )
+            }
         }
 
         if (BuildConfig.FEATURE_CUSTOM_SERVER_CONNECTIONS_ENABLED) {
@@ -326,6 +346,8 @@ private fun AuthQrLoginPane(
     onBackOrContinue: () -> Unit,
     initialFocusRequester: FocusRequester
 ) {
+    val cinema = LocalCinemaStyle.current
+    val sectionGap = if (cinema) 14.dp else 28.dp
     val focusEmail = useEmailLogin && !isSignedIn
     val focusMainAction = !focusEmail && !uiState.isLoading
     Column(
@@ -333,6 +355,18 @@ private fun AuthQrLoginPane(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
+        if (cinema) {
+            Image(
+                painter = painterResource(R.drawable.cinema_icon_tile),
+                contentDescription = stringResource(R.string.app_name),
+                modifier = Modifier.size(48.dp)
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            (uiState.authState as? AuthState.FullAccount)?.let { account ->
+                Text(text = account.email, style = MaterialTheme.typography.titleMedium, color = AuthTextPrimary)
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+        }
         Text(
             text = if (isSignedIn) {
                 stringResource(R.string.auth_qr_synced_data)
@@ -348,7 +382,7 @@ private fun AuthQrLoginPane(
             ),
             textAlign = TextAlign.Center
         )
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(sectionGap))
 
         if (isSignedIn && !isOnboardingMode) {
             AccountConnectedStatsStrip(
@@ -371,7 +405,7 @@ private fun AuthQrLoginPane(
             AuthQrCodeBlock(uiState = uiState)
         }
 
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(sectionGap))
         Row(
             horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md),
             verticalAlignment = Alignment.CenterVertically
@@ -391,7 +425,7 @@ private fun AuthQrLoginPane(
                     border = ButtonDefaults.border(
                         border = androidx.tv.material3.Border(
                             border = androidx.compose.foundation.BorderStroke(1.dp, AuthSecondaryButtonBorder),
-                            shape = RoundedCornerShape(16.dp)
+                            shape = RoundedCornerShape(50)
                         )
                     )
                 ) {
@@ -420,7 +454,7 @@ private fun AuthQrLoginPane(
                 border = ButtonDefaults.border(
                     border = androidx.tv.material3.Border(
                         border = androidx.compose.foundation.BorderStroke(1.dp, AuthSecondaryButtonBorder),
-                        shape = RoundedCornerShape(16.dp)
+                        shape = RoundedCornerShape(50)
                     )
                 )
             ) {
@@ -518,23 +552,26 @@ private fun AuthEmailLoginForm(
 private fun AuthQrCodeBlock(
     uiState: AccountUiState
 ) {
+    val cinema = LocalCinemaStyle.current
+    val qrSize = if (cinema) 172.dp else 206.dp
+    val qrShape = RoundedCornerShape(if (cinema) 18.dp else 8.dp)
     val qrBitmap = remember(uiState.qrLoginBitmap) { uiState.qrLoginBitmap?.asImageBitmap() }
     if (qrBitmap != null) {
         Image(
             bitmap = qrBitmap,
             contentDescription = stringResource(R.string.cd_qr_login),
             modifier = Modifier
-                .size(206.dp)
-                .background(Color.White, RoundedCornerShape(8.dp))
-                .padding(8.dp),
+                .size(qrSize)
+                .background(Color.White, qrShape)
+                .padding(if (cinema) 12.dp else 8.dp),
             contentScale = ContentScale.Fit
         )
     } else {
         Box(
             modifier = Modifier
-                .size(206.dp)
-                .background(AuthSecondaryButtonBackground, RoundedCornerShape(8.dp))
-                .border(1.dp, AuthSecondaryButtonBorder, RoundedCornerShape(8.dp)),
+                .size(qrSize)
+                .background(AuthSecondaryButtonBackground, qrShape)
+                .border(1.dp, AuthSecondaryButtonBorder, qrShape),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -814,6 +851,25 @@ private fun AccountStatItem(
             color = NuvioTheme.colors.TextSecondary,
             textAlign = TextAlign.Center
         )
+    }
+}
+
+/** Soft colour in two corners, so the glass card has something to sit on. */
+private fun Modifier.cinemaAuthBackground(): Modifier = drawWithCache {
+    val cool = Brush.radialGradient(
+        colors = listOf(Color(0xFF56608C).copy(alpha = 0.5f), Color.Transparent),
+        center = Offset(size.width * 0.18f, -size.height * 0.1f),
+        radius = size.width * 0.5f
+    )
+    val warm = Brush.radialGradient(
+        colors = listOf(Color(0xFF78466E).copy(alpha = 0.4f), Color.Transparent),
+        center = Offset(size.width * 0.92f, size.height * 1.1f),
+        radius = size.width * 0.48f
+    )
+    onDrawBehind {
+        drawRect(CinemaTokens.Background)
+        drawRect(cool)
+        drawRect(warm)
     }
 }
 

@@ -66,7 +66,7 @@ data class FolderDetailUiState(
     val folder: CollectionFolder? = null,
     val collectionTitle: String = "",
     val viewMode: FolderViewMode = FolderViewMode.TABBED_GRID,
-    val homeLayout: HomeLayout = HomeLayout.MODERN,
+    val homeLayout: HomeLayout = HomeLayout.CINEMA,
     val homeImdbRatingsVisibility: HomeImdbRatingsVisibility = HomeImdbRatingsVisibility.SHOW_ALL,
     val posterLabelsEnabled: Boolean = true,
     val modernPosterLabelsEnabled: Boolean = false,
@@ -287,7 +287,7 @@ class FolderDetailViewModel @Inject constructor(
 
             val viewMode = collection?.viewMode ?: FolderViewMode.TABBED_GRID
             val useShimmerPlaceholders = viewMode == FolderViewMode.FOLLOW_LAYOUT &&
-                (homeLayout == HomeLayout.MODERN || homeLayout == HomeLayout.CLASSIC)
+                (homeLayout != HomeLayout.GRID)
 
             val sourceTabs = folder.sources.map { source ->
                 val (name, typeLabel, rawType) = when (source) {
@@ -462,7 +462,7 @@ class FolderDetailViewModel @Inject constructor(
         if (state.viewMode != FolderViewMode.FOLLOW_LAYOUT) return
         val sourceTabs = state.tabs.filter { !it.isAllTab }
         val loadedRows = sourceTabs.mapNotNull { it.catalogRow }
-        val useShimmer = state.homeLayout == HomeLayout.MODERN || state.homeLayout == HomeLayout.CLASSIC
+        val useShimmer = state.homeLayout != HomeLayout.GRID
 
         // Build rows including placeholder shimmer rows for tabs still loading (Modern/Classic)
         val allRows = if (useShimmer) {

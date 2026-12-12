@@ -2,6 +2,7 @@
 
 package com.nuvio.tv.ui.screens.stream
 
+import com.nuvio.tv.ui.components.cinemaFill
 import com.nuvio.tv.ui.util.towardEnd
 import com.nuvio.tv.ui.util.isRtlLayout
 import android.content.Intent
@@ -1095,7 +1096,7 @@ private fun ErrorState(
             onClick = onRetry,
             modifier = Modifier.onFocusChanged { isFocused = it.isFocused },
             colors = CardDefaults.colors(
-                containerColor = NuvioTheme.colors.BackgroundCard,
+                containerColor = cinemaFill(NuvioTheme.colors.BackgroundCard),
                 focusedContainerColor = NuvioTheme.colors.Secondary
             ),
             border = CardDefaults.border(
@@ -1465,8 +1466,8 @@ private fun StreamCard(
                 } else false
             } else Modifier),
         colors = CardDefaults.colors(
-            containerColor = NuvioTheme.colors.BackgroundElevated,
-            focusedContainerColor = NuvioTheme.colors.BackgroundElevated
+            containerColor = cinemaFill(NuvioTheme.colors.BackgroundElevated),
+            focusedContainerColor = cinemaFill(NuvioTheme.colors.BackgroundElevated)
         ),
         shape = CardDefaults.shape(shape = cardShape),
         border = if (hasGradientFocusRing) {
@@ -1649,7 +1650,7 @@ internal fun PlayerChoiceDialog(
                             .focusRequester(focusRequester)
                             .onFocusChanged { internalFocused = it.isFocused },
                         colors = CardDefaults.colors(
-                            containerColor = NuvioTheme.colors.BackgroundElevated,
+                            containerColor = cinemaFill(NuvioTheme.colors.BackgroundElevated),
                             focusedContainerColor = NuvioTheme.colors.Secondary
                         ),
                         border = CardDefaults.border(
@@ -1679,7 +1680,7 @@ internal fun PlayerChoiceDialog(
                             .weight(1f)
                             .onFocusChanged { externalFocused = it.isFocused },
                         colors = CardDefaults.colors(
-                            containerColor = NuvioTheme.colors.BackgroundElevated,
+                            containerColor = cinemaFill(NuvioTheme.colors.BackgroundElevated),
                             focusedContainerColor = NuvioTheme.colors.Secondary
                         ),
                         border = CardDefaults.border(

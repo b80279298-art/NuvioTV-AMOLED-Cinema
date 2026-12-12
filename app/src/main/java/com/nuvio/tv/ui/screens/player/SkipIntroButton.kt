@@ -2,6 +2,9 @@
 
 package com.nuvio.tv.ui.screens.player
 
+import com.nuvio.tv.ui.theme.CinemaTokens
+import com.nuvio.tv.ui.theme.LocalCinemaStyle
+import androidx.compose.ui.text.font.FontWeight
 import com.nuvio.tv.ui.theme.NuvioPrimitives
 import com.nuvio.tv.ui.theme.NuvioTheme
 
@@ -86,6 +89,7 @@ fun SkipIntroButton(
 
     var autoHidden by remember { mutableStateOf(false) }
     var manuallyDismissed by remember { mutableStateOf(false) }
+    val cinema = LocalCinemaStyle.current
     val internalFocusRequester = remember { FocusRequester() }
     val activeFocusRequester = focusRequester ?: internalFocusRequester
     var isFocused by remember { mutableStateOf(false) }
@@ -207,10 +211,11 @@ fun SkipIntroButton(
                     if (it.isFocused) onFocused?.invoke()
                 },
             colors = CardDefaults.colors(
-                containerColor = NuvioPrimitives.neutral875.copy(alpha = 0.85f),
-                focusedContainerColor = NuvioTheme.colors.Secondary
+                containerColor = if (cinema) CinemaTokens.OverVideoPanel else NuvioPrimitives.neutral875.copy(alpha = 0.85f),
+                focusedContainerColor = if (cinema) Color.White else NuvioTheme.colors.Secondary
             ),
-            shape = CardDefaults.shape(shape = RoundedCornerShape(NuvioTheme.radii.md))
+            scale = if (cinema) CardDefaults.scale(focusedScale = 1.06f) else CardDefaults.scale(),
+            shape = CardDefaults.shape(shape = RoundedCornerShape(if (cinema) 22.dp else NuvioTheme.radii.md))
         ) {
             androidx.compose.foundation.layout.Column(
                 modifier = Modifier.width(IntrinsicSize.Max)
@@ -219,7 +224,7 @@ fun SkipIntroButton(
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = NuvioTheme.spacing.md),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
+                    if (!cinema) Icon(
                         imageVector = Icons.Default.SkipNext,
                         contentDescription = null,
                         tint = if (isFocused) NuvioTheme.colors.OnSecondary else Color.White,
@@ -229,10 +234,16 @@ fun SkipIntroButton(
                         text = getSkipLabel(lastType, targetsPostCredits),
                         color = if (isFocused) NuvioTheme.colors.OnSecondary else Color.White,
                         fontSize = 14.sp,
-                        modifier = Modifier.padding(start = NuvioTheme.spacing.sm)
+                        fontWeight = if (cinema) FontWeight.SemiBold else null,
+                        modifier = if (cinema) {
+                            Modifier.padding(horizontal = 4.dp)
+                        } else {
+                            Modifier.padding(start = NuvioTheme.spacing.sm)
+                        }
                     )
                 }
-                Box(
+                // The pill has no countdown strip; it still leaves at the same time.
+                if (!cinema) Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(NuvioTheme.spacing.xs)

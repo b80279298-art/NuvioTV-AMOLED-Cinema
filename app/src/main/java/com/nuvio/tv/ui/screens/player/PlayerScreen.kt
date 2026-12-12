@@ -5,6 +5,14 @@
 
 package com.nuvio.tv.ui.screens.player
 
+import com.nuvio.tv.ui.theme.CinemaTokens
+import com.nuvio.tv.ui.theme.LocalCinemaStyle
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.SolidColor
+import com.nuvio.tv.ui.components.cinemaPopIn
+import com.nuvio.tv.ui.components.cinemaFill
+import com.nuvio.tv.ui.components.overVideoPanel
 import com.nuvio.tv.ui.util.towardEnd
 import com.nuvio.tv.ui.util.isRtlLayout
 import androidx.compose.runtime.mutableStateMapOf
@@ -185,7 +193,7 @@ import kotlin.math.abs
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 
-private const val PLAYER_CONTROLS_FADE_DURATION_MS = 200
+private const val PLAYER_CONTROLS_FADE_DURATION_MS = 250
 
 private fun PlayerUiState.returnFocusSeasonEpisode(completed: Boolean): Pair<Int?, Int?> {
     val next = nextEpisode?.takeIf {
@@ -635,9 +643,11 @@ fun PlayerScreen(
         }
     }
     LaunchedEffect(uiState.showStreamInfoOverlay, uiState.showControls, uiState.showMoreDialog) {
-        if (!uiState.showStreamInfoOverlay && uiState.showControls && uiState.showMoreDialog && restoreStreamInfoFocus) {
+        if (!uiState.showStreamInfoOverlay && uiState.showControls && restoreStreamInfoFocus) {
             delay(250)
-            runCatching { streamInfoFocusRequester.requestFocus() }
+            // Opened from the info panel, its button is no longer on screen: go back to play.
+            val target = if (uiState.showMoreDialog) streamInfoFocusRequester else playPauseFocusRequester
+            runCatching { target.requestFocus() }
             restoreStreamInfoFocus = false
         }
     }
@@ -1507,8 +1517,15 @@ fun PlayerScreen(
             )
         }
 
+        val cinemaStyle = LocalCinemaStyle.current
+        // Skip sits on the right, and steps aside to the left while the next-episode card is there.
+        val skipOnRight = cinemaStyle && uiState.postPlayMode !is PostPlayMode.AutoPlay
         val skipButtonBottomPadding by animateDpAsState(
-            targetValue = if (uiState.showControls) 122.dp else 30.dp,
+            targetValue = when {
+                !uiState.showControls -> if (cinemaStyle) 55.dp else 30.dp
+                cinemaStyle -> CinemaPillLift
+                else -> 122.dp
+            },
             animationSpec = tween(durationMillis = NuvioMotion.tokens.durations.fast),
             label = "skipButtonBottomPadding"
         )
@@ -1556,8 +1573,9 @@ fun PlayerScreen(
                 else viewModel.onEvent(PlayerEvent.OnToggleControls)
             },
             modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = NuvioTheme.spacing.xxl, bottom = skipButtonBottomPadding)
+                .align(if (skipOnRight) Alignment.BottomEnd else Alignment.BottomStart)
+                .padding(horizontal = if (cinemaStyle) CinemaTokens.SideMargin else NuvioTheme.spacing.xxl)
+                .padding(bottom = skipButtonBottomPadding)
                 .zIndex(2.1f)
                 .then(playerControlsDim)
                 .reportSubtitleClearance(subtitleClearanceGapPx) { skipClearancePx = it }
@@ -1574,7 +1592,14 @@ fun PlayerScreen(
             onDismissStillWatching = { viewModel.onEvent(PlayerEvent.OnDismissStillWatchingPrompt) },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 26.dp, bottom = if (uiState.showControls) 122.dp else 30.dp)
+                .padding(
+                    end = if (cinemaStyle) CinemaTokens.SideMargin else 26.dp,
+                    bottom = when {
+                        !uiState.showControls -> 30.dp
+                        cinemaStyle -> CinemaPillLift
+                        else -> 122.dp
+                    }
+                )
                 .zIndex(2.1f)
                 .then(playerControlsDim)
                 .reportSubtitleClearance(subtitleClearanceGapPx) { postPlayClearancePx = it },
@@ -2942,17 +2967,53 @@ private fun PlayerControlsOverlay(
                 )
         )
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.BottomCenter)
-                .onGloballyPositioned { coordinates ->
-                    val rootHeight = coordinates.findRootCoordinates().size.height
-                    val top = coordinates.boundsInRoot().top
-                    if (rootHeight > 0) {
-                        controlsClearancePx = (rootHeight - top - clearanceOffsetPx).coerceAtLeast(0f)
-                    }
+        val controlsPlacement = Modifier
+            .fillMaxWidth()
+            .align(Alignment.BottomCenter)
+            .onGloballyPositioned { coordinates ->
+                val rootHeight = coordinates.findRootCoordinates().size.height
+                val top = coordinates.boundsInRoot().top
+                if (rootHeight > 0) {
+                    controlsClearancePx = (rootHeight - top - clearanceOffsetPx).coerceAtLeast(0f)
                 }
+            }
+        if (LocalCinemaStyle.current) {
+            CinemaPlayerControls(
+                uiState = uiState,
+                badges = playerBadges,
+                viewModel = viewModel,
+                actions = CinemaPlayerActions(
+                    playPause = onPlayPause,
+                    playNext = onPlayNextEpisode,
+                    startOver = { onSeekTo(0L) },
+                    subtitles = onShowSubtitleDialog,
+                    toggleSubtitles = onToggleSubtitles,
+                    audio = onShowAudioDialog,
+                    more = onToggleMoreActions,
+                    speed = onShowSpeedDialog,
+                    aspect = onToggleAspectRatio,
+                    switchEngine = { showEngineSwitchConfirm = true },
+                    external = onOpenInExternalPlayer,
+                    streamInfo = onShowStreamInfo,
+                    report = onReportPlaybackIssue,
+                    chapters = onShowChaptersPanel,
+                    episodes = onShowEpisodesPanel,
+                    sources = onShowSourcesPanel,
+                    discTitles = onShowDiscTitles,
+                    party = onShowPartyPanel,
+                    resetHideTimer = onResetHideTimer,
+                    hide = onHideControls
+                ),
+                partyActive = partyActive,
+                reportCodeVisible = reportCodeVisible,
+                scrubberFocus = progressBarFocusRequester,
+                playPauseFocus = playPauseFocusRequester,
+                streamInfoFocus = streamInfoFocusRequester,
+                pillFocus = progressBarUpFocusRequester,
+                modifier = controlsPlacement
+            )
+        } else Column(
+            modifier = controlsPlacement
                 .padding(horizontal = NuvioTheme.spacing.xxl, vertical = NuvioTheme.spacing.xl)
         ) {
             val skipIntroVisible = uiState.activeSkipInterval != null
@@ -3308,11 +3369,12 @@ private fun PlayerControlsOverlay(
 }
 
 @Composable
-private fun PlayerControlsProgressBarHost(
+internal fun PlayerControlsProgressBarHost(
     viewModel: PlayerViewModel,
     chapters: List<PlayerChapter>,
     showChapterTitle: Boolean,
     focusRequester: FocusRequester,
+    secondFocusRequester: FocusRequester? = null,
     upFocusRequester: FocusRequester? = null,
     downFocusRequester: FocusRequester? = null,
     onUpKey: (() -> Unit)? = null,
@@ -3335,6 +3397,7 @@ private fun PlayerControlsProgressBarHost(
             viewModel.onEvent(PlayerEvent.OnCommitPreviewSeek)
         },
         focusRequester = focusRequester,
+        secondFocusRequester = secondFocusRequester,
         upFocusRequester = upFocusRequester,
         downFocusRequester = downFocusRequester,
         onUpKey = onUpKey,
@@ -3361,12 +3424,13 @@ private fun PlayerControlsTimeTextHost(viewModel: PlayerViewModel) {
 }
 
 @Composable
-private fun ReportControlButton(
+internal fun ReportControlButton(
     reportId: String?,
     showReportId: Boolean,
     onClick: () -> Unit,
     enabled: Boolean,
-    upFocusRequester: FocusRequester,
+    upFocusRequester: FocusRequester?,
+    onUpKey: (() -> Unit)? = null,
     onDownKey: () -> Unit,
     onFocused: () -> Unit
 ) {
@@ -3377,6 +3441,7 @@ private fun ReportControlButton(
             onClick = onClick,
             enabled = enabled,
             upFocusRequester = upFocusRequester,
+            onUpKey = onUpKey,
             onDownKey = onDownKey,
             onFocused = onFocused
         )
@@ -3411,6 +3476,7 @@ private fun ControlButton(
     focusRequester: FocusRequester? = null,
     upFocusRequester: FocusRequester? = null,
     enabled: Boolean = true,
+    onUpKey: (() -> Unit)? = null,
     onDownKey: (() -> Unit)? = null,
     onFocused: (() -> Unit)? = null,
     contentColor: Color = Color.White
@@ -3436,6 +3502,13 @@ private fun ControlButton(
             )
             .onPreviewKeyEvent { keyEvent ->
                 if (
+                    onUpKey != null &&
+                    keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_DOWN &&
+                    keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_UP
+                ) {
+                    onUpKey.invoke()
+                    true
+                } else if (
                     upFocusRequester != null &&
                     keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_DOWN &&
                     keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_UP
@@ -3490,6 +3563,8 @@ private fun ProgressBar(
     onSeekPreview: (Long) -> Unit,
     onSeekCommit: () -> Unit,
     focusRequester: FocusRequester? = null,
+    /** For layouts without a play button, where focus meant for that button comes here. */
+    secondFocusRequester: FocusRequester? = null,
     upFocusRequester: FocusRequester? = null,
     downFocusRequester: FocusRequester? = null,
     onUpKey: (() -> Unit)? = null,
@@ -3500,7 +3575,8 @@ private fun ProgressBar(
     /** Each chapter after the first gets a mark where it starts. */
     chapters: List<PlayerChapter> = emptyList()
 ) {
-    val accentBrush = NuvioTheme.palette.accentBrush()
+    val cinema = LocalCinemaStyle.current
+    val accentBrush = if (cinema) SolidColor(Color.White) else NuvioTheme.palette.accentBrush()
     val seekBarLabel = stringResource(R.string.cd_seek_bar)
     val progress = if (duration > 0) {
         (currentPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
@@ -3529,6 +3605,17 @@ private fun ProgressBar(
             .then(
                 if (focusRequester != null) Modifier.focusRequester(focusRequester)
                 else Modifier
+            )
+            .then(
+                if (secondFocusRequester != null) Modifier.focusRequester(secondFocusRequester)
+                else Modifier
+            )
+            .then(
+                if (cinema && onClick != null) {
+                    Modifier.pointerInput(onClick) { detectTapGestures { onClick() } }
+                } else {
+                    Modifier
+                }
             )
             .then(
                 if (upFocusRequester != null || downFocusRequester != null) {
@@ -3631,11 +3718,22 @@ private fun ProgressBar(
             },
         contentAlignment = Alignment.Center
     ) {
+        val cinemaBarHeight by animateDpAsState(
+            targetValue = if (isFocused) 10.dp else 5.dp,
+            animationSpec = tween(140),
+            label = "scrubberHeight"
+        )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(if (isFocused) NuvioTheme.spacing.md else NuvioTheme.spacing.sm)
-                .clip(RoundedCornerShape(3.dp))
+                .height(
+                    when {
+                        cinema -> cinemaBarHeight
+                        isFocused -> NuvioTheme.spacing.md
+                        else -> NuvioTheme.spacing.sm
+                    }
+                )
+                .clip(RoundedCornerShape(if (cinema) 5.dp else 3.dp))
                 .background(
                     if (isFocused) Color.White.copy(alpha = 0.45f)
                     else Color.White.copy(alpha = 0.3f)
@@ -3643,8 +3741,9 @@ private fun ProgressBar(
                 .playerProgressFill(
                     progress = { animatedProgress },
                     bufferedProgress = { animatedBufferedProgress },
-                    bufferedColor = NuvioTheme.colors.Secondary,
-                    playedBrush = accentBrush
+                    bufferedColor = if (cinema) Color.White else NuvioTheme.colors.Secondary,
+                    playedBrush = accentBrush,
+                    radius = if (cinema) 5.dp else 3.dp
                 )
                 // Chapter marks, drawn over the fill.
                 .drawBehind {
@@ -3691,8 +3790,12 @@ private fun SeekOverlay(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = NuvioTheme.spacing.xxl, vertical = NuvioTheme.spacing.xl)
+            .padding(
+                horizontal = if (LocalCinemaStyle.current) CinemaTokens.SideMargin else NuvioTheme.spacing.xxl,
+                vertical = NuvioTheme.spacing.xl
+            )
     ) {
+        val cinema = LocalCinemaStyle.current
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             if (showChapterTitle) {
                 ChapterTitle(chapters = chapters, positionMs = currentPosition)
@@ -3710,14 +3813,22 @@ private fun SeekOverlay(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
+                horizontalArrangement = if (cinema) Arrangement.SpaceBetween else Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "${formatTime(currentPosition)} / ${formatTime(duration)}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.9f)
-                )
+                if (cinema) {
+                    Text(text = formatTime(currentPosition), style = timeStyle())
+                    Text(
+                        text = "-" + formatTime((duration - currentPosition).coerceAtLeast(0L)),
+                        style = timeStyle()
+                    )
+                } else {
+                    Text(
+                        text = "${formatTime(currentPosition)} / ${formatTime(duration)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.9f)
+                    )
+                }
             }
         }
     }
@@ -4382,7 +4493,7 @@ internal fun PlayerOverlayButton(
         enabled = enabled,
         modifier = modifier,
         colors = ButtonDefaults.colors(
-            containerColor = if (primary) Color.White else NuvioTheme.colors.BackgroundCard,
+            containerColor = if (primary) Color.White else cinemaFill(NuvioTheme.colors.BackgroundCard),
             focusedContainerColor = if (primary) Color.White else NuvioTheme.colors.Secondary,
             contentColor = if (primary) Color.Black else NuvioTheme.colors.TextPrimary,
             focusedContentColor = if (primary) Color.Black else NuvioTheme.colors.OnSecondary
@@ -4436,8 +4547,9 @@ private fun SpeedSelectionDialog(
             modifier = Modifier
                 .playerControlsBrightness(brightness)
                 .width(300.dp)
+                .cinemaPopIn()
                 .clip(RoundedCornerShape(NuvioTheme.radii.xl))
-                .background(NuvioTheme.colors.BackgroundElevated)
+                .overVideoPanel(NuvioTheme.colors.BackgroundElevated, RoundedCornerShape(NuvioTheme.radii.xl))
         ) {
             Column(
                 modifier = Modifier.padding(NuvioTheme.spacing.xl)
@@ -4489,8 +4601,9 @@ private fun DiscTitlesDialog(
         Box(
             modifier = Modifier
                 .width(460.dp)
+                .cinemaPopIn()
                 .clip(RoundedCornerShape(NuvioTheme.radii.xl))
-                .background(NuvioTheme.colors.BackgroundElevated)
+                .overVideoPanel(NuvioTheme.colors.BackgroundElevated, RoundedCornerShape(NuvioTheme.radii.xl))
         ) {
             Column(
                 modifier = Modifier.padding(NuvioTheme.spacing.xl)
@@ -4535,7 +4648,7 @@ private fun DiscTitleItem(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.colors(
-            containerColor = if (isSelected) NuvioTheme.colors.Secondary.copy(alpha = 0.2f) else NuvioTheme.colors.BackgroundCard,
+            containerColor = if (isSelected) NuvioTheme.colors.Secondary.copy(alpha = 0.2f) else cinemaFill(NuvioTheme.colors.BackgroundCard),
             focusedContainerColor = NuvioTheme.colors.FocusBackground
         ),
         shape = CardDefaults.shape(shape = RoundedCornerShape(NuvioTheme.radii.sm))
@@ -4599,8 +4712,9 @@ private fun MoreActionsDialog(
         Box(
             modifier = Modifier
                 .width(360.dp)
+                .cinemaPopIn()
                 .clip(RoundedCornerShape(NuvioTheme.radii.xl))
-                .background(NuvioTheme.colors.BackgroundElevated)
+                .overVideoPanel(NuvioTheme.colors.BackgroundElevated, RoundedCornerShape(NuvioTheme.radii.xl))
         ) {
             Column(
                 modifier = Modifier.padding(NuvioTheme.spacing.xl),
@@ -4643,7 +4757,7 @@ private fun MoreActionItem(
             .fillMaxWidth()
             .onFocusChanged { isFocused = it.isFocused },
         colors = CardDefaults.colors(
-            containerColor = NuvioTheme.colors.BackgroundCard,
+            containerColor = cinemaFill(NuvioTheme.colors.BackgroundCard),
             focusedContainerColor = NuvioTheme.colors.FocusBackground
         ),
         shape = CardDefaults.shape(shape = RoundedCornerShape(10.dp))
@@ -4672,7 +4786,7 @@ private fun SpeedItem(
             .fillMaxWidth()
             .onFocusChanged { isFocused = it.isFocused },
         colors = CardDefaults.colors(
-            containerColor = if (isSelected) NuvioTheme.colors.Secondary.copy(alpha = 0.2f) else NuvioTheme.colors.BackgroundCard,
+            containerColor = if (isSelected) NuvioTheme.colors.Secondary.copy(alpha = 0.2f) else cinemaFill(NuvioTheme.colors.BackgroundCard),
             focusedContainerColor = NuvioTheme.colors.FocusBackground
         ),
         shape = CardDefaults.shape(shape = RoundedCornerShape(NuvioTheme.radii.sm))
@@ -4715,7 +4829,7 @@ internal fun DialogButton(
         enabled = enabled,
         modifier = modifier,
         colors = ButtonDefaults.colors(
-            containerColor = if (isPrimary) NuvioTheme.colors.Secondary else NuvioTheme.colors.BackgroundCard,
+            containerColor = if (isPrimary) NuvioTheme.colors.Secondary else cinemaFill(NuvioTheme.colors.BackgroundCard),
             contentColor = if (isPrimary) NuvioTheme.colors.OnSecondary else NuvioTheme.colors.TextSecondary,
             focusedContainerColor = if (isPrimary) NuvioTheme.colors.SecondaryVariant else NuvioTheme.colors.FocusBackground,
             focusedContentColor = if (isPrimary) NuvioTheme.colors.OnSecondaryVariant else NuvioTheme.colors.Primary

@@ -27,6 +27,14 @@ cd NuvioTV
 
 Nuvio TV is built with Kotlin, Jetpack Compose, TV Material 3, and Media3. Development requires Android Studio, a JDK, and the Android SDK.
 
+## Fork notes
+
+This is an unofficial fork of [NuvioMedia/NuvioTV](https://github.com/NuvioMedia/NuvioTV). Nuvio and everything it is built on is the work of NuvioMedia and its contributors.
+
+The fork adds Cinema View, a home layout with a full-screen hero, frosted glass panels and spring-based focus motion. It also restyles the detail page and sidebar while Cinema View is selected; the original layouts are unchanged. It uses the package name `com.nuvio.tv.cinema`, so it installs next to the official app, and the in-app updater is turned off. Please report problems with this fork here, not to NuvioMedia.
+
+The fork is distributed under the same license as the original.
+
 ## License
 
 [GNU General Public License v3.0](./LICENSE)

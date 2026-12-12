@@ -60,8 +60,14 @@ fun NuvioDialog(
 ) {
     var isReady by remember { mutableStateOf(!suppressFirstKeyUp) }
     val maxDialogHeight = (LocalConfiguration.current.screenHeightDp.dp - NuvioTheme.spacing.xxxl).coerceAtLeast(320.dp)
-    val containerShape = RoundedCornerShape(containerCornerRadius)
-    val backgroundModifier = if (containerBrush == null) {
+    val containerShape = RoundedCornerShape(
+        if (com.nuvio.tv.ui.theme.LocalCinemaStyle.current) com.nuvio.tv.ui.theme.CinemaTokens.PanelRadius else containerCornerRadius
+    )
+    val cinema = com.nuvio.tv.ui.theme.LocalCinemaStyle.current
+    val glass = rememberGlassSnapshot(active = cinema)
+    val backgroundModifier = if (cinema) {
+        Modifier.glassPanel(glass, containerShape)
+    } else if (containerBrush == null) {
         Modifier.background(NuvioTheme.colors.BackgroundElevated, containerShape)
     } else {
         Modifier.background(containerBrush, containerShape)
@@ -72,16 +78,21 @@ fun NuvioDialog(
         properties = DialogProperties(usePlatformDefaultWidth = usePlatformDefaultWidth)
     ) {
         AmbientDialogEffect(onDismiss)
+        // A dialog covers the settings picture, so its rows keep their own descriptions.
+        androidx.compose.runtime.CompositionLocalProvider(com.nuvio.tv.ui.screens.settings.LocalSettingsHelp provides null) {
         Box(
             modifier = Modifier
                 .width(width)
                 .heightIn(max = maxDialogHeight)
-                .clip(containerShape)
+                .cinemaPopIn()
+                .then(if (cinema) Modifier else Modifier.clip(containerShape))
                 .then(backgroundModifier)
-                .border(
-                    containerBorderWidth,
-                    containerBorderColor ?: NuvioTheme.colors.Border,
-                    containerShape
+                .then(
+                    if (cinema) Modifier else Modifier.border(
+                        containerBorderWidth,
+                        containerBorderColor ?: NuvioTheme.colors.Border,
+                        containerShape
+                    )
                 )
                 .onPreviewKeyEvent { event ->
                     val native = event.nativeKeyEvent
@@ -127,6 +138,7 @@ fun NuvioDialog(
 
                 content()
             }
+        }
         }
     }
 }

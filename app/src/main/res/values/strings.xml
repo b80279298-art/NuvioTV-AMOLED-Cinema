@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Nuvio</string>
+    <string name="app_name">Nuvio TV</string>
     <string name="tv_channel_continue_watching">Continue Watching</string>
     <string name="type_movie">Movie</string>
     <string name="type_movies">Movies</string>
@@ -1096,9 +1096,13 @@
 
     <string name="layout_title">Layout Settings</string>
     <string name="layout_subtitle">Adjust home layout, content visibility, and poster behavior</string>
+    <string name="player_info_tab">Info</string>
+    <string name="cinema_switch_profile">Switch profile</string>
+    <string name="layout_cinema">Cinema View</string>
     <string name="layout_classic">Classic View</string>
     <string name="layout_grid">Grid View</string>
     <string name="layout_modern">Modern View</string>
+    <string name="layout_cinema_desc">Full-screen hero, large artwork and frosted glass</string>
     <string name="layout_classic_desc">Scroll through categories horizontally</string>
     <string name="layout_grid_desc">Browse everything in a vertical grid with a hero section</string>
     <string name="layout_modern_desc">Fixed hero with a single active row for faster browsing</string>
@@ -3658,4 +3662,19 @@
         <item quantity="one">%d clip</item>
         <item quantity="other">%d clips</item>
     </plurals>
+    <string name="avatar_picker_title">Choose a profile picture</string>
+    <string name="avatar_presets_category">Presets</string>
+    <string name="avatar_preset_initial">Initial</string>
+    <string name="avatar_preset_star">Star</string>
+    <string name="avatar_preset_bolt">Bolt</string>
+    <string name="avatar_preset_moon">Moon</string>
+    <string name="avatar_preset_flame">Flame</string>
+    <string name="avatar_preset_leaf">Leaf</string>
+    <string name="avatar_preset_heart">Heart</string>
+    <string name="avatar_preset_note">Music</string>
+    <string name="avatar_preset_controller">Game controller</string>
+    <string name="avatar_preset_popcorn">Popcorn</string>
+    <string name="avatar_preset_rocket">Rocket</string>
+    <string name="avatar_preset_clapper">Clapperboard</string>
+    <string name="avatar_preset_planet">Planet</string>
 </resources>

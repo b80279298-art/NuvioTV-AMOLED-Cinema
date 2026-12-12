@@ -2,6 +2,7 @@
 
 package com.nuvio.tv.ui.screens.player
 
+import com.nuvio.tv.ui.components.overVideoPanel
 import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -84,7 +85,7 @@ internal fun SubtitleSyncSidePanel(
             .fillMaxHeight()
             .width(520.dp)
             .clip(RoundedCornerShape(topStart = NuvioTheme.spacing.lg, bottomStart = NuvioTheme.spacing.lg))
-            .background(NuvioTheme.colors.BackgroundElevated)
+            .overVideoPanel(NuvioTheme.colors.BackgroundElevated, RoundedCornerShape(topStart = NuvioTheme.spacing.lg, bottomStart = NuvioTheme.spacing.lg))
             .focusProperties { onExit = { if (trapFocus) cancelFocusChange() } }
             .onPreviewKeyEvent { event ->
                 val native = event.nativeKeyEvent

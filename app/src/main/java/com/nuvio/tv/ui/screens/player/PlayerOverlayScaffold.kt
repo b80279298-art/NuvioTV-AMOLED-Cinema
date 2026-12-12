@@ -1,5 +1,10 @@
 package com.nuvio.tv.ui.screens.player
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 
@@ -28,6 +33,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 
+private val PanelCorner = TransformOrigin(0.94f, 0.92f)
+
 @Composable
 internal fun PlayerOverlayScaffold(
     visible: Boolean,
@@ -37,14 +44,18 @@ internal fun PlayerOverlayScaffold(
     dismissOnCenter: Boolean = false,
     dismissOnBackgroundClick: Boolean = false,
     overlayTint: Color = Color.Black.copy(alpha = 0.34f),
+    /** The content brings its own panel: leave the picture alone and grow from the corner. */
+    asPanel: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(),
     topEndContent: (@Composable () -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(animationSpec = tween(250)),
-        exit = fadeOut(animationSpec = tween(200)),
+        enter = fadeIn(animationSpec = tween(if (asPanel) 180 else 250)) +
+            if (asPanel) scaleIn(tween(220), 0.9f, PanelCorner) else EnterTransition.None,
+        exit = fadeOut(animationSpec = tween(200)) +
+            if (asPanel) scaleOut(tween(200), 0.94f, PanelCorner) else ExitTransition.None,
         modifier = modifier
     ) {
         val focusRequester = remember { FocusRequester() }
@@ -126,6 +137,7 @@ internal fun PlayerOverlayScaffold(
                             )
                         )
                         onDrawBehind {
+                            if (asPanel) return@onDrawBehind
                             drawRect(brush = horizontalGradient)
                             if (overlayTint.alpha > 0f) {
                                 drawRect(color = overlayTint)

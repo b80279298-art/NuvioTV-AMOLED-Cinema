@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The system shows this at 288 dp, so the inset leaves the same 150 dp tile OpeningAnimation draws. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/cinema_logo_large"
+    android:inset="69dp" />

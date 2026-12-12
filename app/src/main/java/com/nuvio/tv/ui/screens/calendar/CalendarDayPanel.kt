@@ -229,6 +229,7 @@ private fun CalendarEpisodeRow(
     LightweightCard(
         onClick = onClick,
         shape = shape,
+        cinemaLift = false,
         containerColor = if (focused) NuvioTheme.colors.FocusBackground else Color.Transparent,
         focusedBorder = Border(border = NuvioTheme.focusRing.border(2.dp), shape = shape),
         modifier = Modifier

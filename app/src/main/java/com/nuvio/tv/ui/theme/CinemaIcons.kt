@@ -1,0 +1,125 @@
+package com.nuvio.tv.ui.theme
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+/**
+ * Sidebar icons drawn for this app: one 1.75 px round-capped line style, with a solid version of
+ * each for the page you are on.
+ */
+object CinemaIcons {
+    /** [line] while resting, [solid] for the current page. */
+    class Pair internal constructor(val line: ImageVector, val solid: ImageVector)
+
+    private const val STROKE = 1.75f
+
+    private const val HOUSE =
+        "M4 10.6 L10.9 4.7 Q12 3.8 13.1 4.7 L20 10.6 V18.2 Q20 20 18.2 20 H5.8 Q4 20 4 18.2 Z"
+    private const val DOOR = "M9.6 20 V15.2 Q9.6 14 10.8 14 H13.2 Q14.4 14 14.4 15.2 V20"
+    private const val LENS = "M4 10.5 A6.5 6.5 0 1 0 17 10.5 A6.5 6.5 0 1 0 4 10.5 Z"
+    private const val HANDLE = "M15.3 15.3 L20 20"
+    private const val DISC = "M3.5 12 A8.5 8.5 0 1 0 20.5 12 A8.5 8.5 0 1 0 3.5 12 Z"
+    private const val NEEDLE = "M15.8 8.2 L13.7 13.7 L8.2 15.8 L10.3 10.3 Z"
+    private const val SHELF =
+        "M5.6 8.5 H18.4 Q20.5 8.5 20.5 10.6 V17.9 Q20.5 20 18.4 20 H5.600 Q3.5 20 3.5 17.9 V10.6 Q3.5 8.5 5.6 8.5 Z"
+    private const val SHELF_LIDS = "M5.6 5.800 H18.4 M7.6 3.2 H16.4"
+    private const val PLAY = "M10.3 11.700 V16.8 L14.700 14.25 Z"
+    private const val CALENDAR =
+        "M6.1 5.5 H17.900 Q20 5.5 20 7.6 V17.900 Q20 20 17.900 20 H6.1 Q4 20 4 17.900 V7.6 Q4 5.5 6.1 5.5 Z"
+    private const val CALENDAR_RINGS = "M8.3 3.500 V6.900 M15.7 3.500 V6.900"
+    private const val HUB = "M9 12 A3 3 0 1 0 15 12 A3 3 0 1 0 9 12 Z"
+
+    val Home = pair("Home", line = listOf(HOUSE, DOOR), solid = listOf(HOUSE), cut = DOOR + " Z")
+    val Search = Pair(
+        line = build("Search", lines = listOf(LENS, HANDLE)),
+        solid = build("SearchBold", lines = listOf(LENS, HANDLE), stroke = 2.6f)
+    )
+    val Discover = pair("Discover", line = listOf(DISC, NEEDLE), solid = listOf(DISC), cut = NEEDLE)
+    val Library = pair(
+        "Library",
+        line = listOf(SHELF, SHELF_LIDS, PLAY),
+        solid = listOf(SHELF),
+        cut = PLAY,
+        extraLines = listOf(SHELF_LIDS)
+    )
+    val Calendar = pair(
+        "Calendar",
+        line = listOf(CALENDAR, CALENDAR_RINGS, "M4 9.900 H20"),
+        solid = listOf(CALENDAR),
+        cut = "M6.2 9.2 H17.8 V10.7 H6.2 Z",
+        extraLines = listOf(CALENDAR_RINGS)
+    )
+    val Settings = gear().let { gear ->
+        pair("Settings", line = listOf(gear, HUB), solid = listOf(gear), cut = HUB)
+    }
+
+    val Captions = build(
+        "Captions",
+        lines = listOf(
+            "M6.5 5 H17.5 Q21 5 21 8.5 V15.5 Q21 19 17.5 19 H6.5 Q3 19 3 15.5 V8.5 Q3 5 6.5 5 Z",
+            "M7 14.5 H11 M14 14.5 H17 M7 11 H9 M12 11 H17"
+        )
+    )
+    val AudioBars = build("AudioBars", lines = listOf("M4 10 V14 M8 7 V17 M12 4 V20 M16 8 V16 M20 10.5 V13.5"))
+    val More = build("More", lines = listOf("M5.5 12 H5.51 M12 12 H12.01 M18.5 12 H18.51"), stroke = 2.9f)
+
+    private fun pair(
+        name: String,
+        line: List<String>,
+        solid: List<String>,
+        cut: String,
+        extraLines: List<String> = emptyList()
+    ) = Pair(
+        line = build(name, lines = line),
+        solid = build("${name}Solid", lines = extraLines, fills = listOf(solid.joinToString(" ") + " " + cut))
+    )
+
+    private fun build(
+        name: String,
+        lines: List<String>,
+        fills: List<String> = emptyList(),
+        stroke: Float = STROKE
+    ): ImageVector = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
+        val ink = SolidColor(Color.White)
+        fills.forEach { addPath(addPathNodes(it), pathFillType = PathFillType.EvenOdd, fill = ink) }
+        lines.forEach {
+            addPath(
+                addPathNodes(it),
+                stroke = ink,
+                strokeLineWidth = stroke,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            )
+        }
+    }.build()
+
+    /** Eight soft teeth around a ring. */
+    private fun gear(): String {
+        val teeth = 8
+        val step = 2 * PI / teeth
+        fun point(radius: Double, angle: Double): String {
+            val x = 12 + radius * cos(angle)
+            val y = 12 + radius * sin(angle)
+            return String.format(java.util.Locale.US, "%.2f %.2f", x, y)
+        }
+        return buildString {
+            for (tooth in 0 until teeth) {
+                val centre = tooth * step - PI / 2
+                append(if (tooth == 0) "M" else "L").append(point(6.9, centre - 0.27))
+                append(" L").append(point(8.9, centre - 0.17))
+                append(" L").append(point(8.9, centre + 0.17))
+                append(" L").append(point(6.9, centre + 0.27)).append(' ')
+            }
+            append('Z')
+        }
+    }
+}

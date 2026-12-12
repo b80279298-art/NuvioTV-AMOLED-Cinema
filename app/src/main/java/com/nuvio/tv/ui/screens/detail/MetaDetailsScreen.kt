@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.detail
 
+import androidx.compose.animation.core.Animatable
+import com.nuvio.tv.ui.theme.LocalCinemaStyle
 import com.nuvio.tv.ui.util.isRtlLayout
 import com.nuvio.tv.ui.components.LocalPlaybackAvailability
 import com.nuvio.tv.ui.navigation.LocalDetailChildClosedEpoch
@@ -1458,7 +1460,7 @@ private fun MetaDetailsContent(
     val selectedSeasonFocusRequester = remember { FocusRequester() }
     val heroPlayButtonFocusRequester = remember { FocusRequester() }
     var synopsisTruncated by remember(meta.id, meta.description) { mutableStateOf(false) }
-    val heroPlayFocusRequester = if (synopsisTruncated || !(shufflePoolEmpty || isPlayEnabled)) null else heroPlayButtonFocusRequester
+    val heroPlayFocusRequester = if ((synopsisTruncated && !LocalCinemaStyle.current) || !(shufflePoolEmpty || isPlayEnabled)) null else heroPlayButtonFocusRequester
     val randomEpisodeFocusRequester = remember { FocusRequester() }
     val castTabFocusRequester = remember { FocusRequester() }
     val moreLikeTabFocusRequester = remember { FocusRequester() }
@@ -3592,6 +3594,21 @@ private fun BackdropLayer(
         animationSpec = tween(durationMillis = if (isScrolledPastHero) 300 else 800),
         label = "gradientFade"
     )
+    val cinema = LocalCinemaStyle.current
+    var cinemaArrived by rememberSaveable { mutableStateOf(false) }
+    val cinemaArrival = remember { Animatable(if (cinema && !cinemaArrived) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        cinemaArrival.animateTo(1f, tween(500, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        cinemaArrived = true
+    }
+    // Only the still artwork settles into place; the trailer underneath keeps its own layer.
+    val artworkModifier = if (!cinema) Modifier else Modifier.graphicsLayer {
+        val arrival = cinemaArrival.value
+        alpha = arrival
+        val scale = 1.04f - 0.04f * arrival
+        scaleX = scale
+        scaleY = scale
+    }
     Box(modifier = Modifier.fillMaxSize()) {
         // Show hero backdrop from previous screen as persistent underlay
         // to prevent flash/re-render during navigation transition
@@ -3599,7 +3616,7 @@ private fun BackdropLayer(
             AsyncImage(
                 model = heroBackdropRequest,
                 contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
+                modifier = artworkModifier.fillMaxSize(),
                 alpha = backdropAlphaState.value,
                 contentScale = ContentScale.Crop,
                 alignment = Alignment.TopEnd
@@ -3608,7 +3625,7 @@ private fun BackdropLayer(
         AsyncImage(
             model = backdropRequest,
             contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
+            modifier = artworkModifier.fillMaxSize(),
             alpha = backdropAlphaState.value,
             onSuccess = { showHeroBackdropUnderlay = false },
             contentScale = ContentScale.Crop,
