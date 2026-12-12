@@ -450,6 +450,20 @@ private fun PlaybackNavHost(
                 heroBackdropUrl = heroBackdropUrl,
                 playOnLoad = playOnLoad,
                 playOnLoadManually = manualSelection,
+                neighbours = remember(detailArgs) {
+                    com.nuvio.tv.ui.screens.detail.CinemaShelf.around(detailArgs?.getString("itemId")).takeIf { cinema }
+                },
+                onPage = { title ->
+                    navController.navigate(
+                        Screen.Detail.createRoute(
+                            itemId = title.id,
+                            itemType = title.apiType,
+                            addonBaseUrl = com.nuvio.tv.ui.screens.detail.CinemaShelf.sourceOf(title),
+                            returnToHomeOnBack = returnToHomeOnBack,
+                            heroBackdropUrl = title.backdropUrl
+                        )
+                    ) { popUpTo(Screen.Detail.route) { inclusive = true } }
+                },
                 onReturnFocusConsumed = {
                     savedState["returnFocusSeason"] = null
                     savedState["returnFocusEpisode"] = null
@@ -1673,7 +1687,9 @@ private fun PlaybackNavHost(
 }
 
 /** Cinema pages fade through: the old one leaves quickly, the new one settles in from 98%. */
-private fun pageEnter(cinema: Boolean): EnterTransition = if (cinema) {
+private fun pageEnter(cinema: Boolean): EnterTransition = if (cinema && com.nuvio.tv.ui.screens.detail.CinemaShelf.paging) {
+    EnterTransition.None
+} else if (cinema) {
     fadeIn(tween(300, delayMillis = 60)) +
         androidx.compose.animation.scaleIn(tween(300, delayMillis = 60), initialScale = 0.98f)
 } else {
@@ -1681,7 +1697,7 @@ private fun pageEnter(cinema: Boolean): EnterTransition = if (cinema) {
 }
 
 private fun pageExit(cinema: Boolean): ExitTransition =
-    fadeOut(animationSpec = tween(if (cinema) 150 else NuvioMotion.tokens.durations.medium))
+    if (cinema && com.nuvio.tv.ui.screens.detail.CinemaShelf.paging) ExitTransition.None else fadeOut(animationSpec = tween(if (cinema) 150 else NuvioMotion.tokens.durations.medium))
 
 /** Details shrink back toward the card they came from. */
 private fun closeIntoCard(origin: androidx.compose.ui.graphics.TransformOrigin): ExitTransition =

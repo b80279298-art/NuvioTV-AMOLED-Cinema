@@ -2,6 +2,7 @@ package com.nuvio.tv.ui.screens.detail
 
 import androidx.compose.animation.core.Animatable
 import com.nuvio.tv.ui.theme.LocalCinemaStyle
+import com.nuvio.tv.ui.theme.CinemaTokens
 import com.nuvio.tv.ui.util.isRtlLayout
 import com.nuvio.tv.ui.components.LocalPlaybackAvailability
 import com.nuvio.tv.ui.navigation.LocalDetailChildClosedEpoch
@@ -425,7 +426,7 @@ private fun applyDither(bmp: android.graphics.Bitmap) {
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-fun MetaDetailsScreen(
+internal fun MetaDetailsScreen(
     viewModel: MetaDetailsViewModel = hiltViewModel(),
     returnFocusSeason: Int? = null,
     returnFocusEpisode: Int? = null,
@@ -434,6 +435,8 @@ fun MetaDetailsScreen(
     heroBackdropUrl: String? = null,
     playOnLoad: Boolean = false,
     playOnLoadManually: Boolean = false,
+    neighbours: CinemaNeighbours? = null,
+    onPage: (MetaPreview) -> Unit = {},
     onBackPress: () -> Unit,
     onReturnFocusConsumed: () -> Unit = {},
     onNavigateToCastDetail: (personId: Int, personName: String, preferCrew: Boolean) -> Unit = { _, _, _ -> },
@@ -494,6 +497,31 @@ fun MetaDetailsScreen(
     val effectiveAutoplayEnabled by viewModel.effectiveAutoplayEnabled.collectAsStateWithLifecycle(
         initialValue = false
     )
+    val cinema = LocalCinemaStyle.current
+    // A title opens as a card between its neighbours and widens as soon as something on it is used.
+    var framed by rememberSaveable {
+        mutableStateOf(cinema && !playOnLoad && returnFocusSeason == null && heroRestoreToken == 0)
+    }
+    var rowsUp by remember { mutableStateOf(false) }
+    val paging = remember { Animatable(0f) }
+    val pagingScope = rememberCoroutineScope()
+    val cinemaMotion = if (cinema) rememberCinemaPageMotion(framed, rowsUp, paging) else null
+    LaunchedEffect(Unit) {
+        repeat(3) { withFrameNanos { } }
+        CinemaShelf.paging = false
+    }
+    LaunchedEffect(uiState.isTrailerPlaying, uiState.isBackgroundTrailerPlaying, rowsUp) {
+        if (uiState.isTrailerPlaying || uiState.isBackgroundTrailerPlaying || rowsUp) framed = false
+    }
+    fun pageTo(step: Int) {
+        val title = (if (step < 0) neighbours?.previous else neighbours?.next) ?: return
+        if (CinemaShelf.paging) return
+        CinemaShelf.paging = true
+        pagingScope.launch {
+            paging.animateTo(step.toFloat(), tween(CINEMA_PAGING_MS, easing = CinemaPageEasing))
+            onPage(title)
+        }
+    }
     val selectedComment = uiState.selectedComment
     var commentOverlayDirection by remember { mutableIntStateOf(0) }
     var restorePlayFocusAfterTrailerBackToken by rememberSaveable { mutableIntStateOf(0) }
@@ -684,6 +712,26 @@ fun MetaDetailsScreen(
                     return@onPreviewKeyEvent keyCode != KeyEvent.KEYCODE_BACK &&
                             keyCode != KeyEvent.KEYCODE_ESCAPE
                 }
+                if (framed && cinemaMotion != null && !childOverlayVisible) {
+                    val down = keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_DOWN
+                    when (keyEvent.nativeKeyEvent.keyCode) {
+                        KeyEvent.KEYCODE_DPAD_LEFT -> {
+                            if (down) pageTo(-1)
+                            return@onPreviewKeyEvent true
+                        }
+                        KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                            if (down) pageTo(1)
+                            return@onPreviewKeyEvent true
+                        }
+                        KeyEvent.KEYCODE_DPAD_UP -> return@onPreviewKeyEvent true
+                        KeyEvent.KEYCODE_DPAD_DOWN -> {
+                            if (down) framed = false
+                            return@onPreviewKeyEvent true
+                        }
+                        KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> Unit
+                        else -> framed = false
+                    }
+                }
                 if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
                     val nativeEvent = keyEvent.nativeKeyEvent
                     val shouldDispatch =
@@ -729,6 +777,8 @@ fun MetaDetailsScreen(
                 )
                 if (playOnLoad && !playOnLoadReturnContentRevealed) {
                     PlaybackHandoffBackdrop(backdropUrl = heroBackdropUrl)
+                } else if (cinemaMotion != null) {
+                    CinemaLoadingPage(heroBackdropUrl, neighbours, cinemaMotion) { loadingBackdropAlpha }
                 } else {
                     if (!heroBackdropUrl.isNullOrBlank()) {
                         val localContext = LocalContext.current
@@ -935,6 +985,9 @@ fun MetaDetailsScreen(
                         alpha = playOnLoadReturnContentAlpha
                     },
                     drawBackground = playOnLoad && !playOnLoadReturnContentRevealed,
+                    cinemaMotion = cinemaMotion,
+                    neighbours = neighbours,
+                    onRowsUp = { rowsUp = it },
                     heroBackdropUrl = heroBackdropUrl,
                     meta = meta,
                     detailReturnEpisodeFocusRequest = DetailReturnEpisodeFocusRequest(
@@ -1291,6 +1344,9 @@ fun MetaDetailsScreen(
 private fun MetaDetailsContent(
     modifier: Modifier = Modifier,
     drawBackground: Boolean = false,
+    cinemaMotion: CinemaPageMotion? = null,
+    neighbours: CinemaNeighbours? = null,
+    onRowsUp: (Boolean) -> Unit = {},
     heroBackdropUrl: String? = null,
     meta: Meta,
     detailReturnEpisodeFocusRequest: DetailReturnEpisodeFocusRequest? = null,
@@ -1404,6 +1460,7 @@ private fun MetaDetailsContent(
     onPosterLongPress: (MetaPreview) -> Unit = {}
 ) {
     val playbackAvailability = LocalPlaybackAvailability.current
+    val cinema = cinemaMotion != null
     val canLoadMoreComments = commentsCurrentPage in 1 until commentsPageCount
     val selectedCommentIndex = remember(comments, selectedComment?.id) {
         selectedComment?.let { review -> comments.indexOfFirst { it.id == review.id } } ?: -1
@@ -1660,6 +1717,7 @@ private fun MetaDetailsContent(
     }
 
     fun onCompanyRowFocused(revealOverflowPx: Float) {
+        if (cinema) return
         if (!detailFastScrolling && tapScroll.rapidDown && tapScroll.lastKey == KeyEvent.KEYCODE_DPAD_DOWN) return
         pinDetailPageScroll()
         if (pendingRestoreType == RestoreTarget.COMPANY_OR_NETWORK) return
@@ -1681,6 +1739,7 @@ private fun MetaDetailsContent(
     }
 
     fun restorePinnedDetailPageIfNudge() {
+        if (cinema) return
         val index = pinnedPageIndex
         val offset = pinnedPageOffset
         if (index < 0) return
@@ -2003,6 +2062,10 @@ private fun MetaDetailsContent(
         }
     }
 
+    if (cinema) {
+        LaunchedEffect(Unit) { snapshotFlow { isScrolledPastHero }.collect { onRowsUp(it) } }
+    }
+
     val belowHeroAlpha = animateFloatAsState(
         targetValue = if (isTrailerPlaying) 0f else 1f,
         animationSpec = tween(NuvioMotion.tokens.durations.overlay),
@@ -2081,6 +2144,9 @@ private fun MetaDetailsContent(
     val strTabRatings = stringResource(R.string.detail_tab_ratings)
     val strTabMoreLikeThis = stringResource(R.string.detail_tab_more_like_this)
     val strTabTrailer = stringResource(R.string.detail_tab_trailer)
+    val strCinemaCast = stringResource(R.string.cinema_detail_cast)
+    val strCinemaTrailers = stringResource(R.string.cinema_detail_trailers)
+    val strCinemaRelated = stringResource(R.string.cinema_detail_related)
     val strTabCollection = stringResource(R.string.tmdb_collections_title)
     val moreLikeThisSourceLabel = when (moreLikeThisSource) {
         MoreLikeThisSource.TMDB -> stringResource(R.string.detail_more_like_this_powered_by_tmdb)
@@ -2150,7 +2216,7 @@ private fun MetaDetailsContent(
         }
     }
     val availablePeopleTabs = remember(peopleTabItems) { peopleTabItems.map { it.tab } }
-    val shouldSplitCollection = peopleTabItems.size > 3 && peopleTabItems.any { it.tab == PeopleSectionTab.COLLECTION }
+    val shouldSplitCollection = !cinema && peopleTabItems.size > 3 && peopleTabItems.any { it.tab == PeopleSectionTab.COLLECTION }
     val visiblePeopleTabItems = if (shouldSplitCollection) peopleTabItems.filterNot { it.tab == PeopleSectionTab.COLLECTION } else peopleTabItems
     val hasVisiblePeopleSection = visiblePeopleTabItems.isNotEmpty()
     val hasVisiblePeopleTabs = visiblePeopleTabItems.size > 1
@@ -2158,15 +2224,14 @@ private fun MetaDetailsContent(
         isSeries,
         seasons,
         hasVisiblePeopleSection,
-        hasVisiblePeopleTabs
+        visiblePeopleTabItems.size
     ) {
         var index = 1
         if (isSeries && seasons.isNotEmpty()) {
             index += 2
         }
         if (hasVisiblePeopleSection) {
-            if (hasVisiblePeopleTabs) index += 1
-            index += 1
+            index += if (cinema) visiblePeopleTabItems.size + 1 else if (hasVisiblePeopleTabs) 2 else 1
         }
         index
     }
@@ -2225,11 +2290,13 @@ private fun MetaDetailsContent(
             castTabFocusRequester
         }
     val episodesDownFocusRequester = when {
+        cinema -> null
         hasVisiblePeopleTabs -> activePeopleTabFocusRequester
         activePeopleTab == PeopleSectionTab.RATINGS -> ratingsContentFocusRequester
         else -> null
     }
     val commentsUpFocusRequester = when {
+        cinema -> null
         shouldSplitCollection && collection.isNotEmpty() -> collectionSectionFocusRequester
         hasVisiblePeopleSection -> when (activePeopleTab) {
             PeopleSectionTab.CAST -> castSectionFocusRequester
@@ -2492,6 +2559,9 @@ private fun MetaDetailsContent(
 
     // Always-composed bottom gradient alpha (avoids add/remove during scroll)
 
+    val cinemaSpec = if (cinema) {
+        rememberCinemaDetailSpec(detailFastScrollingState) { listState.canScrollBackward }
+    } else null
     val contentBackgroundTrailerController = LocalBackgroundTrailerController.current
     Box(
         modifier = modifier
@@ -2523,6 +2593,9 @@ private fun MetaDetailsContent(
             isScrolledPastHero = isScrolledPastHero,
             leftGradient = leftGradientBitmap,
             bottomGradient = bottomGradientBitmap,
+            motion = cinemaMotion,
+            neighbours = neighbours,
+            artworkUrl = backdropDataUrl,
         )
 
         // Single scrollable column with hero + content
@@ -2532,8 +2605,9 @@ private fun MetaDetailsContent(
             LocalBringIntoViewSpec provides if (suppressRestoreBringIntoView || isTrailerPlaying) {
                 restoreNoScrollBringIntoViewSpec
             } else {
-                detailPageBringIntoViewSpec
-            }
+                cinemaSpec ?: detailPageBringIntoViewSpec
+            },
+            LocalCinemaPage provides cinemaMotion
         ) {
         LazyColumn(
             modifier = Modifier
@@ -2630,6 +2704,13 @@ private fun MetaDetailsContent(
                                 name.startsWith("episodes_") ->
                                     seasonDownFocusRequester ?: selectedSeasonFocusRequester
                                 name == "cast_more_like_tabs" -> activePeopleTabFocusRequester
+                                name.startsWith("people_") -> when (PeopleSectionTab.valueOf(name.removePrefix("people_"))) {
+                                    PeopleSectionTab.CAST -> castSectionFocusRequester
+                                    PeopleSectionTab.MORE_LIKE_THIS -> moreLikeSectionFocusRequester
+                                    PeopleSectionTab.TRAILER -> trailerSectionFocusRequester
+                                    PeopleSectionTab.COLLECTION -> collectionSectionFocusRequester
+                                    PeopleSectionTab.RATINGS -> ratingsContentFocusRequester
+                                }
                                 name == "cast_or_more_like" -> when (activePeopleTab) {
                                     PeopleSectionTab.CAST -> castSectionFocusRequester
                                     PeopleSectionTab.MORE_LIKE_THIS -> moreLikeSectionFocusRequester
@@ -2729,7 +2810,13 @@ private fun MetaDetailsContent(
                         onHeroActionFocused = {
                             if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
                                 coroutineScope.launch {
-                                    listState.animateScrollToItem(0)
+                                    if (cinema && listState.firstVisibleItemIndex == 0) {
+                                        listState.animateScrollBy(
+                                            -listState.firstVisibleItemScrollOffset.toFloat(), CinemaTokens.rowScroll
+                                        )
+                                    } else {
+                                        listState.animateScrollToItem(0)
+                                    }
                                 }
                             }
                             initialHeroFocusRequested = true
@@ -2747,6 +2834,9 @@ private fun MetaDetailsContent(
                         onShowFullDescription = { showSynopsisOverlay = true },
                         onTruncationChanged = { synopsisTruncated = it }
                     )
+                    if (cinema && !isTrailerPlaying) {
+                        CinemaPageTitle(meta, Modifier.align(Alignment.BottomCenter).padding(bottom = 45.dp))
+                    }
                 }
             }
 
@@ -2758,7 +2848,15 @@ private fun MetaDetailsContent(
                     Box(
                         modifier = Modifier
                             .onSizeChanged { seasonTabsHeightPx = it.height }
-                            .bringIntoViewResponder(detailRowBringIntoViewResponder)
+                            .then(
+                                if (cinema) {
+                                    Modifier
+                                        .cinemaRowAnchor(CinemaDetailSize.SeasonsAnchor, held = suppressDetailRowRelocation)
+                                        .showWhenLow(cinemaMotion)
+                                } else {
+                                    Modifier.bringIntoViewResponder(detailRowBringIntoViewResponder)
+                                }
+                            )
                             .onPreviewKeyEvent { event ->
                                 val native = event.nativeKeyEvent
                                 native.keyCode == KeyEvent.KEYCODE_DPAD_UP &&
@@ -2826,7 +2924,10 @@ private fun MetaDetailsContent(
                         Box(
                             modifier = Modifier
                                 .onSizeChanged { episodesRowHeightPx = it.height }
-                                .bringIntoViewResponder(episodeRowStayVerticalResponder)
+                                .then(
+                                    if (cinema) Modifier.cinemaRowAnchor(CinemaDetailSize.EpisodesAnchor)
+                                    else Modifier.bringIntoViewResponder(episodeRowStayVerticalResponder)
+                                )
                                 .onPreviewKeyEvent { event ->
                                     val native = event.nativeKeyEvent
                                     !showSeasonTabs &&
@@ -2939,7 +3040,7 @@ private fun MetaDetailsContent(
 
         // Cast / More like this section
         if (hasVisiblePeopleSection) {
-                if (hasVisiblePeopleTabs) {
+                if (hasVisiblePeopleTabs && !cinema) {
                     item(key = "cast_more_like_tabs", contentType = "horizontal_row") {
                         PeopleSectionTabs(
                             activeTab = activePeopleTab,
@@ -2965,9 +3066,10 @@ private fun MetaDetailsContent(
                     }
                 }
 
-                item(key = "cast_or_more_like", contentType = "horizontal_row") {
+                // One row of people or titles. Cinema shows every row in turn; elsewhere the tabs choose one.
+                val peopleSection: @Composable (PeopleSectionTab?, String?, Boolean) -> Unit = { only, cinemaTitle, first ->
                     val visiblePeopleTabsList = visiblePeopleTabItems.map { it.tab }
-                    val visiblePeopleSection = if (hasVisiblePeopleTabs) {
+                    val visiblePeopleSection = only ?: if (hasVisiblePeopleTabs) {
                         activePeopleTab
                     } else {
                         visiblePeopleTabsList.first()
@@ -2984,12 +3086,14 @@ private fun MetaDetailsContent(
                         when (section) {
                             PeopleSectionTab.CAST -> {
                                 CastSection(
+                                    cinemaTitle = cinemaTitle,
+                                    cinemaFirst = first,
                                     cast = normalCastMembers,
                                     listState = castRowListState,
                                     title = if (hasVisiblePeopleTabs) "" else strTabCast,
                                     leadingCast = directorWriterMembers,
-                                    upFocusRequester = if (hasVisiblePeopleTabs) castTabFocusRequester else seasonDownFocusRequester ?: heroPlayFocusRequester,
-                                    downFocusRequester = if (shouldShowCommentsSection && canToggleEpisodeComments) commentsSelectedModeFocusRequester else null,
+                                    upFocusRequester = if (cinema) null else if (hasVisiblePeopleTabs) castTabFocusRequester else seasonDownFocusRequester ?: heroPlayFocusRequester,
+                                    downFocusRequester = if (!cinema && shouldShowCommentsSection && canToggleEpisodeComments) commentsSelectedModeFocusRequester else null,
                                     sectionFocusRequester = castSectionFocusRequester,
                                     restorePersonId = if (!childOverlayVisible && pendingRestoreType == RestoreTarget.CAST_MEMBER) pendingRestoreCastPersonId else null,
                                     restoreFocusToken = if (pendingRestoreType == RestoreTarget.CAST_MEMBER) restoreFocusToken else 0,
@@ -3018,12 +3122,14 @@ private fun MetaDetailsContent(
 
                             PeopleSectionTab.MORE_LIKE_THIS -> {
                                 MoreLikeThisSection(
+                                    cinemaTitle = cinemaTitle,
+                                    cinemaFirst = first,
                                     items = moreLikeThis,
                                     listState = moreLikeThisListState,
                                     sourceLabel = moreLikeThisSourceLabel,
                                     posterCardCornerRadius = posterCardCornerRadiusDp.dp,
-                                    upFocusRequester = if (hasVisiblePeopleTabs) moreLikeTabFocusRequester else seasonDownFocusRequester ?: heroPlayFocusRequester,
-                                    downFocusRequester = if (shouldShowCommentsSection && canToggleEpisodeComments) commentsSelectedModeFocusRequester else null,
+                                    upFocusRequester = if (cinema) null else if (hasVisiblePeopleTabs) moreLikeTabFocusRequester else seasonDownFocusRequester ?: heroPlayFocusRequester,
+                                    downFocusRequester = if (!cinema && shouldShowCommentsSection && canToggleEpisodeComments) commentsSelectedModeFocusRequester else null,
                                     sectionFocusRequester = moreLikeSectionFocusRequester,
                                     restoreItemId = if (!childOverlayVisible && pendingRestoreType == RestoreTarget.MORE_LIKE_THIS) pendingRestoreMoreLikeItemId else null,
                                     restoreFocusToken = if (pendingRestoreType == RestoreTarget.MORE_LIKE_THIS) restoreFocusToken else 0,
@@ -3050,12 +3156,15 @@ private fun MetaDetailsContent(
 
                             PeopleSectionTab.TRAILER -> {
                                 TrailerSection(
+                                    cinemaTitle = cinemaTitle,
+                                    cinemaFirst = first,
                                     trailers = meta.trailers,
                                     fallbackThumbnail = meta.backdropUrl,
                                     listState = trailerListState,
                                     posterCardCornerRadius = posterCardCornerRadiusDp.dp,
-                                    upFocusRequester = if (hasVisiblePeopleTabs) trailerTabFocusRequester else seasonDownFocusRequester ?: heroPlayFocusRequester,
+                                    upFocusRequester = if (cinema) null else if (hasVisiblePeopleTabs) trailerTabFocusRequester else seasonDownFocusRequester ?: heroPlayFocusRequester,
                                     downFocusRequester = when {
+                                        cinema -> null
                                         shouldSplitCollection && collection.isNotEmpty() -> collectionSectionFocusRequester
                                         shouldShowCommentsSection && canToggleEpisodeComments -> commentsSelectedModeFocusRequester
                                         else -> null
@@ -3075,11 +3184,13 @@ private fun MetaDetailsContent(
                             
                             PeopleSectionTab.COLLECTION -> {
                                 CollectionSection(
+                                    cinemaTitle = cinemaTitle,
+                                    cinemaFirst = first,
                                     items = collection,
                                     listState = collectionListState,
                                     posterCardCornerRadius = posterCardCornerRadiusDp.dp,
-                                    upFocusRequester = if (hasVisiblePeopleTabs) collectionTabFocusRequester else seasonDownFocusRequester ?: heroPlayFocusRequester,
-                                    downFocusRequester = if (shouldShowCommentsSection && canToggleEpisodeComments) commentsSelectedModeFocusRequester else null,
+                                    upFocusRequester = if (cinema) null else if (hasVisiblePeopleTabs) collectionTabFocusRequester else seasonDownFocusRequester ?: heroPlayFocusRequester,
+                                    downFocusRequester = if (!cinema && shouldShowCommentsSection && canToggleEpisodeComments) commentsSelectedModeFocusRequester else null,
                                     sectionFocusRequester = collectionSectionFocusRequester,
                                     restoreItemId = if (!childOverlayVisible && pendingRestoreType == RestoreTarget.COLLECTION) pendingRestoreCollectionItemId else null,
                                     restoreFocusToken = if (pendingRestoreType == RestoreTarget.COLLECTION) restoreFocusToken else 0,
@@ -3110,13 +3221,13 @@ private fun MetaDetailsContent(
                                     ratings = visibleEpisodeImdbRatings,
                                     isLoading = isEpisodeRatingsLoading,
                                     error = episodeRatingsError,
-                                    title = if (hasVisiblePeopleTabs) "" else strTabRatings,
-                                    upFocusRequester = if (hasVisiblePeopleTabs) {
+                                    title = cinemaTitle ?: if (hasVisiblePeopleTabs) "" else strTabRatings,
+                                    upFocusRequester = if (cinema) null else if (hasVisiblePeopleTabs) {
                                         ratingsTabFocusRequester
                                     } else {
                                         seasonDownFocusRequester ?: heroPlayFocusRequester
                                     },
-                                    downFocusRequester = if (shouldShowCommentsSection && canToggleEpisodeComments) commentsSelectedModeFocusRequester else null,
+                                    downFocusRequester = if (!cinema && shouldShowCommentsSection && canToggleEpisodeComments) commentsSelectedModeFocusRequester else null,
                                     firstItemFocusRequester = ratingsContentFocusRequester,
                                     ratingsGridFocusRequester = ratingsGridFocusRequester,
                                     modifier = Modifier.heightIn(min = if (!hasItemsBelow) castSectionHeight else NuvioTheme.spacing.none)
@@ -3125,8 +3236,40 @@ private fun MetaDetailsContent(
                         }
                     }
                 }
+                if (cinema) {
+                    CinemaPeopleOrder.mapNotNull { tab -> visiblePeopleTabItems.firstOrNull { it.tab == tab } }
+                        .forEachIndexed { index, entry ->
+                            item(key = "people_${entry.tab.name}", contentType = "people_${entry.tab.name}") {
+                                Box(Modifier.onFocusChanged { if (it.hasFocus) activePeopleTab = entry.tab }) {
+                                    peopleSection(
+                                        entry.tab,
+                                        when (entry.tab) {
+                                            PeopleSectionTab.CAST -> strCinemaCast
+                                            PeopleSectionTab.TRAILER -> strCinemaTrailers
+                                            PeopleSectionTab.MORE_LIKE_THIS -> strCinemaRelated
+                                            else -> entry.label
+                                        },
+                                        index == 0 && !showEpisodesRow
+                                    )
+                                }
+                            }
+                        }
+                } else {
+                    item(key = "cast_or_more_like", contentType = "horizontal_row") { peopleSection(null, null, false) }
+                }
             }
-            
+
+            if (cinema) {
+                item(key = "how_to_watch", contentType = "panel") {
+                    CinemaHowToWatch(
+                        meta = meta,
+                        season = heroVideo?.season ?: selectedSeason.takeIf { isSeries },
+                        first = !hasVisiblePeopleSection && !showEpisodesRow,
+                        onClick = { if (isPlayEnabled) heroPlayManualClick() }
+                    )
+                }
+            }
+
             // Collection as separate section when there are too many tabs
             if (shouldSplitCollection && collection.isNotEmpty()) {
                 item(key = "collection_section", contentType = "horizontal_row") {
@@ -3324,6 +3467,16 @@ private fun MetaDetailsContent(
                             }
                         )
                     }
+                }
+            }
+            if (cinema) {
+                item(key = "about", contentType = "about") {
+                    CinemaAbout(
+                        meta = meta,
+                        runtime = remember(meta.runtime) { meta.runtime?.let(::formatRuntime) },
+                        first = false,
+                        onClick = { showSynopsisOverlay = true }
+                    )
                 }
             }
         }
@@ -3548,6 +3701,9 @@ private fun BackdropLayer(
     isScrolledPastHero: Boolean,
     leftGradient: ImageBitmap,
     bottomGradient: ImageBitmap,
+    motion: CinemaPageMotion? = null,
+    neighbours: CinemaNeighbours? = null,
+    artworkUrl: String? = null,
 ) {
     var showHeroBackdropUnderlay by remember(heroBackdropRequest, backdropRequest) {
         mutableStateOf(heroBackdropRequest != null)
@@ -3573,7 +3729,7 @@ private fun BackdropLayer(
         targetValue = when {
             isTrailerPlaying && isTrailerShown -> 0f
             isBackgroundTrailerVisible && isTrailerShown -> 0f
-            isScrolledPastHero -> 0.15f
+            isScrolledPastHero && motion == null -> 0.15f
             else -> 1f
         },
         animationSpec = tween(durationMillis = if (isScrolledPastHero) 300 else 800),
@@ -3590,26 +3746,30 @@ private fun BackdropLayer(
         label = "trailerFade"
     )
     val gradientAlphaState = animateFloatAsState(
-        targetValue = if ((isTrailerPlaying && isTrailerShown) || isScrolledPastHero) 0f else 1f,
+        targetValue = if ((isTrailerPlaying && isTrailerShown) || (isScrolledPastHero && motion == null)) 0f else 1f,
         animationSpec = tween(durationMillis = if (isScrolledPastHero) 300 else 800),
         label = "gradientFade"
     )
-    val cinema = LocalCinemaStyle.current
-    var cinemaArrived by rememberSaveable { mutableStateOf(false) }
-    val cinemaArrival = remember { Animatable(if (cinema && !cinemaArrived) 0f else 1f) }
-    LaunchedEffect(Unit) {
-        cinemaArrival.animateTo(1f, tween(500, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-        cinemaArrived = true
+    // In Cinema the artwork is a card until the page widens, and is not drawn once the rows cover it.
+    val artworkModifier = if (motion == null) Modifier else {
+        Modifier.cinemaFrame(motion).graphicsLayer { alpha = if (motion.low.value >= 1f) 0f else 1f }
     }
-    // Only the still artwork settles into place; the trailer underneath keeps its own layer.
-    val artworkModifier = if (!cinema) Modifier else Modifier.graphicsLayer {
-        val arrival = cinemaArrival.value
-        alpha = arrival
-        val scale = 1.04f - 0.04f * arrival
-        scaleX = scale
-        scaleY = scale
-    }
-    Box(modifier = Modifier.fillMaxSize()) {
+    val configuration = LocalConfiguration.current
+    val rtl = isRtlLayout()
+    val scrim = remember(motion != null, rtl) { if (motion != null) cinemaScrim(rtl) else null }
+    Box(
+        modifier = Modifier.fillMaxSize().drawBehind {
+            if (motion != null && !isTrailerShown && motion.wide.value < 1f) drawRect(CinemaTokens.Page)
+        }
+    ) {
+        if (motion != null && !isTrailerShown) {
+            CinemaNeighbourCards(
+                neighbours,
+                motion,
+                with(LocalDensity.current) { configuration.screenWidthDp.dp.roundToPx() },
+                with(LocalDensity.current) { configuration.screenHeightDp.dp.roundToPx() }
+            )
+        }
         // Show hero backdrop from previous screen as persistent underlay
         // to prevent flash/re-render during navigation transition
         if (showHeroBackdropUnderlay && heroBackdropRequest != null) {
@@ -3681,7 +3841,23 @@ private fun BackdropLayer(
                     }
             )
         }
-        Box(
+        if (motion != null && scrim != null) {
+            Box(artworkModifier.fillMaxSize().drawBehind { drawStretched(scrim, gradientAlphaState.value) })
+            val rowsShown by remember(motion) { derivedStateOf { motion.low.value > 0f } }
+            if (rowsShown || isScrolledPastHero) {
+                val context = LocalContext.current
+                val soft = remember(artworkUrl) { softBackdropRequest(context, artworkUrl) }
+                AsyncImage(
+                    model = soft,
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = motion.low.value }
+                        .background(Color(0xFF0B0C0C))
+                )
+            }
+        } else Box(
             modifier = Modifier
                 .fillMaxSize()
                 .drawWithCache {
@@ -3835,3 +4011,11 @@ private fun PeopleSectionTabButton(
     }
 }
 
+/** The order the original page shows its rows in; ratings are ours and come last. */
+private val CinemaPeopleOrder = listOf(
+    PeopleSectionTab.TRAILER,
+    PeopleSectionTab.MORE_LIKE_THIS,
+    PeopleSectionTab.COLLECTION,
+    PeopleSectionTab.CAST,
+    PeopleSectionTab.RATINGS
+)

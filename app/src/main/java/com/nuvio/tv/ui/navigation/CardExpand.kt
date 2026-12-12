@@ -76,7 +76,7 @@ internal fun rememberCardExpand(navController: NavHostController, enabled: Boole
 
 @Composable
 internal fun Modifier.cardExpand(expand: CardExpand): Modifier {
-    val color = NuvioTheme.colors.Background
+    val color = CinemaTokens.Page
     return drawWithContent {
         drawContent()
         val card = expand.card ?: return@drawWithContent

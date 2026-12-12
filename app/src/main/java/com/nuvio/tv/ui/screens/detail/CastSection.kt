@@ -56,6 +56,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -79,6 +81,8 @@ import com.nuvio.tv.core.util.firstGraphemeOrNull
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun CastSection(
+    cinemaTitle: String? = null,
+    cinemaFirst: Boolean = false,
     cast: List<MetaCastMember>,
     listState: LazyListState,
     modifier: Modifier = Modifier,
@@ -200,9 +204,10 @@ fun CastSection(
         holdEnterRowScrollSuppress = false
     }
 
-    val itemWidth = 150.dp
-    val cardSize = 100.dp
-    val hasTitle = title.isNotBlank()
+    val cinema = cinemaTitle != null
+    val itemWidth = if (cinema) CinemaDetailSize.Person else 150.dp
+    val cardSize = if (cinema) CinemaDetailSize.Person else 100.dp
+    val hasTitle = title.isNotBlank() && !cinema
     val currentUpFocusRequester by rememberUpdatedState(upFocusRequester)
     val currentDownFocusRequester by rememberUpdatedState(downFocusRequester)
 
@@ -215,7 +220,10 @@ fun CastSection(
         Modifier
     }
 
-    Column(
+    val page: @Composable (@Composable () -> Unit) -> Unit = { rows ->
+        if (cinemaTitle != null) {
+            CinemaDetailRow(cinemaTitle, cinemaFirst, modifier) { rows() }
+        } else Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(top = if (hasTitle) 20.dp else NuvioTheme.spacing.sm, bottom = NuvioTheme.spacing.sm)
@@ -229,6 +237,10 @@ fun CastSection(
                 }
             }
     ) {
+            rows()
+        }
+    }
+    page {
         if (hasTitle) {
             Text(
                 text = title,
@@ -239,6 +251,10 @@ fun CastSection(
             Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
         }
 
+        CompositionLocalProvider(
+            LocalBringIntoViewSpec provides if (cinema) com.nuvio.tv.ui.screens.home.cinema.rememberCinemaRowSpec()
+                else LocalBringIntoViewSpec.current
+        ) {
         LazyRow(
             modifier = Modifier
                 .fillMaxWidth()
@@ -246,7 +262,7 @@ fun CastSection(
                 .onFocusChanged { state ->
                     val entered = state.hasFocus && !rowHasFocus
                     rowHasFocus = state.hasFocus
-                    if (entered && !restorePending && sectionVerticallyOnScreen) {
+                    if (entered && !cinema && !restorePending && sectionVerticallyOnScreen) {
                         holdEnterRowScrollSuppress = true
                         enterRowHoldToken += 1
                     }
@@ -260,10 +276,11 @@ fun CastSection(
                 }
                 .focusGroup(),
             state = listState,
-            contentPadding = PaddingValues(horizontal = NuvioTheme.spacing.xxxl, vertical = 6.dp),
+            contentPadding = if (cinema) PaddingValues(horizontal = CinemaTokens.SideMargin)
+                else PaddingValues(horizontal = NuvioTheme.spacing.xxxl, vertical = 6.dp),
             horizontalArrangement = Arrangement.Start
         ) {
-            val standardGap = NuvioTheme.spacing.sm
+            val standardGap = if (cinema) CinemaTokens.CardGap else NuvioTheme.spacing.sm
             val deadSpace = itemWidth - cardSize
 
             if (leadingCast.isNotEmpty()) {
@@ -272,7 +289,7 @@ fun CastSection(
                     key = { index, member -> leadingCastLazyKey(index, member) }
                 ) { index, member ->
                     val isLastLeading = member == leadingCast.last()
-                    val endPadding = if (isLastLeading && cast.isNotEmpty()) NuvioTheme.spacing.none else standardGap
+                    val endPadding = if (isLastLeading && cast.isNotEmpty() && !cinema) NuvioTheme.spacing.none else standardGap
                     val isRestoreTarget = member.tmdbId == restorePersonId
                     val isFirstItem = index == 0
                     val focusKey = "leading:${member.tmdbId ?: member.name}:${member.character.orEmpty()}"
@@ -305,7 +322,7 @@ fun CastSection(
 
             if (leadingCast.isNotEmpty() && cast.isNotEmpty()) {
                 item(key = CAST_ROLE_DIVIDER_ID) {
-                    Box(
+                    if (!cinema) Box(
                         modifier = Modifier.height(cardSize),
                         contentAlignment = Alignment.Center
                     ) {
@@ -352,6 +369,7 @@ fun CastSection(
                     )
                 }
             }
+        }
         }
     }
 }
@@ -436,6 +454,16 @@ private fun CastMemberItem(
     onFocused: () -> Unit = {},
     onClick: () -> Unit = {}
 ) {
+    if (LocalCinemaStyle.current) {
+        val role = when {
+            member.character.equals("Creator", ignoreCase = true) -> stringResource(R.string.cast_role_creator)
+            member.character.equals("Director", ignoreCase = true) -> stringResource(R.string.cast_role_director)
+            member.character.equals("Writer", ignoreCase = true) -> stringResource(R.string.cast_role_writer)
+            else -> member.character
+        }
+        CinemaPerson(member, role, modifier, onFocused, onClick)
+        return
+    }
     val context = LocalContext.current
     val density = LocalDensity.current
     val cardSizePx = remember(cardSize, density) {

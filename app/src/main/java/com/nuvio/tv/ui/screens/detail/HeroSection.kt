@@ -2,6 +2,8 @@ package com.nuvio.tv.ui.screens.detail
 
 import com.nuvio.tv.ui.components.cinemaGlassBorder
 import com.nuvio.tv.ui.components.cinemaEnter
+import androidx.compose.ui.graphics.graphicsLayer
+import com.nuvio.tv.ui.theme.CinemaIcons
 import com.nuvio.tv.ui.theme.CinemaTokens
 import com.nuvio.tv.ui.theme.LocalCinemaStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -204,15 +206,24 @@ fun HeroContentSection(
     // During a trailer the hero fills the screen so the logo sits at the bottom
     // on screens taller than the hero (lower-density TV boxes).
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+    val page = LocalCinemaPage.current
+    val heroRest = if (cinema) screenHeight - CinemaDetailSize.HeroShort else 540.dp
     val heroHeight by animateDpAsState(
-        targetValue = if (isTrailerPlaying) maxOf(540.dp, screenHeight) else 540.dp,
+        targetValue = if (isTrailerPlaying) maxOf(540.dp, screenHeight) else heroRest,
         animationSpec = tween(600),
         label = "heroHeight"
     )
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(heroHeight),
+            .height(heroHeight)
+            .then(
+                if (page == null) Modifier else Modifier.graphicsLayer {
+                    // In by the card's own margin while the page is a card, and gone once the rows are up.
+                    translationX = 40.dp.toPx() * (1f - page.wide.value)
+                    alpha = (1f - page.low.value) * (1f - 3f * kotlin.math.abs(page.paging.value)).coerceAtLeast(0f)
+                }
+            ),
         verticalArrangement = Arrangement.Bottom
     ) {
         Column(
@@ -221,7 +232,11 @@ fun HeroContentSection(
                 .animateContentSize(
                     animationSpec = tween(600)
                 )
-                .padding(start = NuvioTheme.spacing.xxxl, end = NuvioTheme.spacing.xxxl, bottom = NuvioTheme.spacing.lg),
+                .padding(
+                    start = if (cinema) CinemaTokens.SideMargin else NuvioTheme.spacing.xxxl,
+                    end = if (cinema) CinemaTokens.SideMargin else NuvioTheme.spacing.xxxl,
+                    bottom = if (cinema && !isTrailerPlaying) CinemaDetailSize.ButtonsBottom else NuvioTheme.spacing.lg
+                ),
             verticalArrangement = Arrangement.Bottom
         ) {
             // Logo/Title — always visible during trailer, animates size
@@ -232,11 +247,21 @@ fun HeroContentSection(
                     onError = { logoLoadFailed = true },
                     modifier = Modifier
                         .cinemaEnter(0)
-                        .height(logoHeight)
-                        .fillMaxWidth(logoMaxWidth)
-                        .padding(bottom = logoBottomPadding),
+                        .then(
+                            if (cinema) {
+                                Modifier
+                                    .padding(bottom = if (isTrailerPlaying) logoBottomPadding else 11.5.dp)
+                                    .height(if (isTrailerPlaying) 50.dp else 95.dp)
+                                    .width(280.dp)
+                            } else {
+                                Modifier
+                                    .height(logoHeight)
+                                    .fillMaxWidth(logoMaxWidth)
+                                    .padding(bottom = logoBottomPadding)
+                            }
+                        ),
                     contentScale = ContentScale.Fit,
-                    alignment = Alignment.CenterStart
+                    alignment = if (cinema) Alignment.BottomStart else Alignment.CenterStart
                 )
             } else {
                 // Text title hides entirely during trailer
@@ -248,12 +273,12 @@ fun HeroContentSection(
                     Text(
                         text = meta.name,
                         style = if (cinema) {
-                            MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.Bold)
+                            com.nuvio.tv.ui.screens.home.cinema.cinemaText(37f, 41f, FontWeight.Bold)
                         } else {
                             MaterialTheme.typography.displayMedium
                         },
                         color = NuvioTheme.colors.TextPrimary,
-                        modifier = Modifier.cinemaEnter(0).padding(bottom = NuvioTheme.spacing.sm)
+                        modifier = Modifier.cinemaEnter(0).padding(bottom = if (cinema) 11.5.dp else NuvioTheme.spacing.sm)
                     )
                 }
             }
@@ -281,7 +306,7 @@ fun HeroContentSection(
                 Column {
                     val actions: @Composable () -> Unit = {
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md),
+                            horizontalArrangement = Arrangement.spacedBy(if (cinema) 12.dp else NuvioTheme.spacing.md),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             PlayButton(
@@ -297,9 +322,24 @@ fun HeroContentSection(
                                 }
                             )
 
+                            if (cinema && trailerAvailable) {
+                                PlayButton(
+                                    text = stringResource(R.string.detail_tab_trailer),
+                                    onClick = onTrailerClick,
+                                    onFocusRestored = onHeroActionFocused,
+                                    showIcon = false
+                                )
+                            }
+
                             ActionIconButton(
-                                icon = if (isInLibrary) Icons.Default.Bookmark else null,
-                                painter = if (!isInLibrary) {
+                                icon = if (cinema) {
+                                    if (isInLibrary) CinemaIcons.Tick else CinemaIcons.Plus
+                                } else if (isInLibrary) {
+                                    Icons.Default.Bookmark
+                                } else {
+                                    null
+                                },
+                                painter = if (!isInLibrary && !cinema) {
                                     libraryAddPainter
                                 } else {
                                     null
@@ -340,7 +380,7 @@ fun HeroContentSection(
                                 )
                             }
 
-                            if (trailerAvailable) {
+                            if (trailerAvailable && !cinema) {
                                 ActionIconButtonPainter(
                                     painter = trailerPainter,
                                     contentDescription = stringResource(R.string.hero_play_trailer),
@@ -366,15 +406,13 @@ fun HeroContentSection(
                         // Reads top to bottom: facts, synopsis, then the buttons.
                         val synopsisFocusRequester = remember { FocusRequester() }
                         var synopsisFocusable by remember(meta.description) { mutableStateOf(false) }
-                        Box(Modifier.cinemaEnter(1)) {
-                            MetaInfoRow(
-                                meta = meta,
-                                hideImdbRating = hideMetaInfoImdb,
-                                showFullReleaseDate = showFullReleaseDate,
-                                tmdbRating = tmdbRating
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
+                        CinemaKindLine(
+                            meta = meta,
+                            imdb = meta.imdbRating.takeUnless { hideMetaInfoImdb },
+                            tmdb = tmdbRating,
+                            modifier = Modifier.cinemaEnter(1)
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
                         if (mdbListRatings?.isEmpty() == false) {
                             MDBListRatingsRow(ratings = mdbListRatings, order = mdbListRatingOrder)
                             Spacer(modifier = Modifier.height(14.dp))
@@ -384,7 +422,7 @@ fun HeroContentSection(
                             SynopsisDescription(
                                 description = description,
                                 onShowFullDescription = onShowFullDescription,
-                                maxLines = 3,
+                                maxLines = 4,
                                 focusRequester = synopsisFocusRequester,
                                 upFocusRequester = FocusRequester.Cancel,
                                 downFocusRequester = playButtonFocusRequester,
@@ -395,13 +433,36 @@ fun HeroContentSection(
                                 },
                                 modifier = Modifier
                                     .cinemaEnter(2)
-                                    .fillMaxWidth(0.5f)
-                                    .padding(bottom = NuvioTheme.spacing.md)
+                                    .width(335.dp)
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(NuvioTheme.spacing.xs))
-                        Box(Modifier.cinemaEnter(3)) {
+                        val strReturning = stringResource(R.string.series_status_continuing)
+                        CinemaDateLine(
+                            parts = remember(meta, showFullReleaseDate) {
+                                listOfNotNull(
+                                    meta.released?.takeIf { showFullReleaseDate && meta.type == ContentType.MOVIE }
+                                        ?.let(::cinemaDate) ?: formatYearRange(meta.releaseInfo),
+                                    meta.runtime?.let { formatRuntime(it) },
+                                    strReturning.takeIf {
+                                        meta.status?.trim()?.lowercase() in setOf("continuing", "returning series")
+                                    }
+                                )
+                            },
+                            badges = listOfNotNull(
+                                meta.ageRating?.trim()?.takeIf { it.isNotBlank() },
+                                meta.language?.trim()?.takeIf { it.length in 2..3 }?.uppercase()
+                            ),
+                            modifier = Modifier.cinemaEnter(2).padding(top = 9.dp)
+                        )
+                        Spacer(modifier = Modifier.height(16.5.dp))
+                        Box(Modifier.cinemaEnter(3).fillMaxWidth()) {
+                            CinemaStarring(
+                                meta,
+                                Modifier.align(Alignment.CenterEnd).graphicsLayer {
+                                    translationX = -(25.dp.toPx() + 92.5.dp.toPx() * (1f - (page?.wide?.value ?: 1f)))
+                                }
+                            )
                             CompositionLocalProvider(
                                 LocalHeroActionUp provides if (synopsisFocusable) synopsisFocusRequester else FocusRequester.Cancel
                             ) { actions() }
@@ -467,8 +528,10 @@ internal fun PlayButton(
     onLongPress: (() -> Unit)? = null,
     focusRequester: FocusRequester? = null,
     restoreFocusToken: Int = 0,
-    onFocusRestored: () -> Unit = {}
+    onFocusRestored: () -> Unit = {},
+    showIcon: Boolean = true
 ) {
+    val framed = LocalCinemaPage.current?.framed == true
     var longPressTriggered by remember { mutableStateOf(false) }
     val longPressKeyTracker = rememberLongPressKeyTracker()
     val upTarget = LocalHeroActionUp.current
@@ -492,6 +555,7 @@ internal fun PlayButton(
             }
         },
         modifier = modifier
+            .then(if (cinema) Modifier.height(33.dp) else Modifier)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged {
                 if (it.isFocused) {
@@ -540,9 +604,9 @@ internal fun PlayButton(
             ),
         colors = ButtonDefaults.colors(
             containerColor = if (cinema) CinemaTokens.PlayResting else androidx.compose.ui.graphics.Color.White,
-            focusedContainerColor = if (cinema) CinemaTokens.GlassFocused else androidx.compose.ui.graphics.Color.White,
+            focusedContainerColor = if (framed) CinemaTokens.PlayResting else if (cinema) CinemaTokens.GlassFocused else androidx.compose.ui.graphics.Color.White,
             contentColor = if (cinema) CinemaTokens.TextPrimary else androidx.compose.ui.graphics.Color.Black,
-            focusedContentColor = androidx.compose.ui.graphics.Color.Black
+            focusedContentColor = if (framed) CinemaTokens.TextPrimary else androidx.compose.ui.graphics.Color.Black
         ),
         shape = ButtonDefaults.shape(
             shape = RoundedCornerShape(NuvioTheme.spacing.xxl)
@@ -550,7 +614,7 @@ internal fun PlayButton(
         border = if (cinema) {
             ButtonDefaults.border(
                 border = cinemaGlassBorder(RoundedCornerShape(NuvioTheme.spacing.xxl)),
-                focusedBorder = Border.None
+                focusedBorder = if (framed) cinemaGlassBorder(RoundedCornerShape(NuvioTheme.spacing.xxl)) else Border.None
             )
         } else ButtonDefaults.border(
             focusedBorder = Border(
@@ -559,11 +623,11 @@ internal fun PlayButton(
             )
         ),
         scale = if (cinema) {
-            ButtonDefaults.scale(focusedScale = CinemaTokens.BUTTON_FOCUS_SCALE, pressedScale = CinemaTokens.PRESSED_SCALE)
+            ButtonDefaults.scale(focusedScale = if (framed) 1f else CinemaTokens.BUTTON_FOCUS_SCALE, pressedScale = CinemaTokens.PRESSED_SCALE)
         } else {
             ButtonDefaults.scale()
         },
-        contentPadding = PaddingValues(horizontal = NuvioTheme.spacing.xl, vertical = 14.dp)
+        contentPadding = if (cinema) PaddingValues(horizontal = 19.dp) else PaddingValues(horizontal = NuvioTheme.spacing.xl, vertical = 14.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -575,7 +639,9 @@ internal fun PlayButton(
                 )
             )
         ) {
-            Icon(
+            if (cinema) {
+                if (showIcon) Icon(CinemaIcons.Play, null, modifier = Modifier.size(13.dp))
+            } else Icon(
                 painter = playPainter,
                 contentDescription = null,
                 modifier = Modifier.size(18.dp)
@@ -587,7 +653,8 @@ internal fun PlayButton(
             ) {
                 Text(
                     text = text ?: "",
-                    style = MaterialTheme.typography.labelLarge
+                    style = if (cinema) com.nuvio.tv.ui.screens.home.cinema.cinemaText(13.5f, 17f, FontWeight.SemiBold)
+                    else MaterialTheme.typography.labelLarge
                 )
             }
         }
@@ -609,7 +676,7 @@ private fun ActionIconButtonPainter(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier
-            .size(NuvioTheme.spacing.xxxl)
+            .size(if (cinema) 33.dp else NuvioTheme.spacing.xxxl)
             .onFocusChanged { state ->
                 if (state.isFocused) onFocused()
             }
@@ -640,7 +707,7 @@ private fun ActionIconButtonPainter(
         Icon(
             painter = painter,
             contentDescription = contentDescription,
-            modifier = Modifier.size(22.dp)
+            modifier = Modifier.size(if (cinema) 16.dp else 22.dp)
         )
     }
 }
@@ -679,7 +746,7 @@ private fun ActionIconButton(
         enabled = enabled,
         modifier = Modifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .size(NuvioTheme.spacing.xxxl)
+            .size(if (cinema) 33.dp else NuvioTheme.spacing.xxxl)
             .onFocusChanged { state ->
                 if (state.isFocused) onFocused()
             }
@@ -754,12 +821,12 @@ private fun ActionIconButton(
             painter != null -> Icon(
                 painter = painter,
                 contentDescription = contentDescription,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(if (cinema) 16.dp else 22.dp)
             )
             icon != null -> Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                modifier = Modifier.size(NuvioTheme.spacing.xl)
+                modifier = Modifier.size(if (cinema) 16.dp else NuvioTheme.spacing.xl)
             )
         }
     }
@@ -1011,7 +1078,7 @@ private fun CombinedMetaBadge(
     }
 }
 
-private fun normalizeCountryLabel(raw: String): String {
+internal fun normalizeCountryLabel(raw: String): String {
     val displayLocale = Locale.getDefault()
     return raw
         .split(",")
@@ -1048,7 +1115,7 @@ private fun formatYearRange(releaseInfo: String?): String? {
  * every branch below could reach the end with a total of zero and render a literal "0m" in the
  * metadata row. The caller already drops a null.
  */
-private fun formatRuntime(runtime: String): String? {
+internal fun formatRuntime(runtime: String): String? {
     val trimmed = runtime.trim()
     // Already in "Xh Ym" or "Xh" format
     if (trimmed.contains('h') || trimmed.contains('m')) {

@@ -230,6 +230,7 @@ internal fun CatalogRowSection(
     }
 
     val latestOnItemClick by rememberUpdatedState(onItemClick)
+    val latestRow by rememberUpdatedState(catalogRow)
     val latestOnSeeAll by rememberUpdatedState(onSeeAll)
     val latestOnItemFocus by rememberUpdatedState(onItemFocus)
     val latestIsItemWatched by rememberUpdatedState(isItemWatched)
@@ -447,7 +448,12 @@ internal fun CatalogRowSection(
                 val isPlaceholder = item.id.startsWith("__placeholder_")
                 val isNonFirstPlaceholder = isPlaceholder && index > 0
                 val onItemClickStable = remember(item.id, catalogRow.addonBaseUrl) {
-                    { if (!isPlaceholder) latestOnItemClick(item.id, item.apiType, catalogRow.addonBaseUrl) }
+                    {
+                        if (!isPlaceholder) {
+                            com.nuvio.tv.ui.screens.detail.CinemaShelf.set(latestRow.items, catalogRow.addonBaseUrl)
+                            latestOnItemClick(item.id, item.apiType, catalogRow.addonBaseUrl)
+                        }
+                    }
                 }
                 val onItemLongPressStable = remember(item.id, catalogRow.addonBaseUrl) {
                     { if (!isPlaceholder) latestOnItemLongPress(item, catalogRow.addonBaseUrl) }

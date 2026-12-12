@@ -233,7 +233,8 @@ fun SeasonTabs(
     }
 
     val defaultBringIntoViewSpec = LocalBringIntoViewSpec.current
-    val rowStartPaddingPx = with(LocalDensity.current) { NuvioTheme.spacing.xxxl.toPx() }
+    val cinemaChips = LocalCinemaStyle.current && posterStyle == null
+    val rowStartPaddingPx = with(LocalDensity.current) { (if (cinemaChips) 32.dp else NuvioTheme.spacing.xxxl).toPx() }
     val seasonBringIntoViewSpec = remember(defaultBringIntoViewSpec, rowStartPaddingPx, isRtl) {
         @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
         object : BringIntoViewSpec {
@@ -252,6 +253,7 @@ fun SeasonTabs(
         LazyRow(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(if (cinemaChips) Modifier.height(CinemaDetailSize.SeasonRow) else Modifier)
                 .onFocusChanged { seasonRowHasFocus = it.hasFocus }
                 .onPreviewKeyEvent { event ->
                     val native = event.nativeKeyEvent
@@ -279,8 +281,11 @@ fun SeasonTabs(
                 }
                 .focusGroup(),
             state = lazyListState,
-            contentPadding = PaddingValues(horizontal = NuvioTheme.spacing.xxxl, vertical = NuvioTheme.spacing.xl),
-            horizontalArrangement = Arrangement.spacedBy(if (posterStyle != null) NuvioTheme.spacing.lg else NuvioTheme.spacing.md)
+            contentPadding = if (cinemaChips) PaddingValues(start = 32.dp, end = 40.dp)
+                else PaddingValues(horizontal = NuvioTheme.spacing.xxxl, vertical = NuvioTheme.spacing.xl),
+            horizontalArrangement = Arrangement.spacedBy(
+                if (cinemaChips) 4.dp else if (posterStyle != null) NuvioTheme.spacing.lg else NuvioTheme.spacing.md
+            )
         ) {
             items(sortedSeasons, key = { it }) { season ->
                 val isSelected = season == selectedSeason
@@ -333,7 +338,7 @@ private fun SeasonTab(
     }
     val cinema = LocalCinemaStyle.current
     val tabBorder = if (cinema) {
-        CardDefaults.border(border = cinemaGlassBorder(tabShape), focusedBorder = Border.None)
+        CardDefaults.border(border = Border.None, focusedBorder = Border.None)
     } else CardDefaults.border(
         focusedBorder = Border(
             border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
@@ -350,7 +355,7 @@ private fun SeasonTab(
             shape = tabShape
         )
     )
-    val tabScale = CardDefaults.scale(focusedScale = if (cinema) CinemaTokens.BUTTON_FOCUS_SCALE else 1.0f)
+    val tabScale = CardDefaults.scale(focusedScale = 1.0f)
     val textSecondary = NuvioTheme.extendedColors.textSecondary
     var isFocused by remember { mutableStateOf(false) }
     var longPressTriggered by remember { mutableStateOf(false) }
@@ -359,8 +364,7 @@ private fun SeasonTab(
     val isHighlighted = isFocused || (isSelected && !rowHasFocus)
     val containerColor by animateColorAsState(
         targetValue = when {
-            cinema && isSelected -> CinemaTokens.GlassFillStrong
-            cinema -> CinemaTokens.GlassFill
+            cinema -> Color.Transparent
             isSelected -> NuvioTheme.colors.SurfaceVariant
             else -> NuvioTheme.colors.BackgroundCard
         },
@@ -371,6 +375,7 @@ private fun SeasonTab(
         targetValue = when {
             isFocused -> if (cinema) CinemaTokens.TextOnLight else NuvioTheme.colors.OnSecondary
             isSelected -> NuvioTheme.colors.TextPrimary
+            cinema -> Color.White.copy(alpha = 0.42f)
             else -> textSecondary
         },
         animationSpec = if (isFocused) snap() else NuvioMotion.mediumTween(),
@@ -451,9 +456,12 @@ private fun SeasonTab(
             } else {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = if (cinema) com.nuvio.tv.ui.screens.home.cinema.cinemaText(15.5f, 19f, FontWeight.Bold)
+                        else MaterialTheme.typography.titleMedium,
                     color = textColor,
-                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 20.dp)
+                    maxLines = 1,
+                    modifier = if (cinema) Modifier.padding(vertical = 2.dp, horizontal = 8.dp)
+                        else Modifier.padding(vertical = 10.dp, horizontal = 20.dp)
                 )
             }
         }
@@ -572,13 +580,14 @@ fun EpisodesRow(
     var focusedEpisodeId by remember { mutableStateOf<String?>(null) }
     var optionsEpisode by remember { mutableStateOf<Video?>(null) }
     val isOverlayOpen = optionsEpisode != null
+    val cinema = LocalCinemaStyle.current
     val cardMetrics = rememberEpisodeCardMetrics(posterCardCornerRadiusDp)
     val density = LocalDensity.current
     val rowPrefetchStrategy = remember { LazyListPrefetchStrategy(nestedPrefetchItemCount = 2) }
     val initialEpisodeIndex = remember(dedupedEpisodes, restoreEpisodeId, scrollToEpisodeId, anchorEpisodeId) {
         val initialEpisodeId = restoreEpisodeId ?: scrollToEpisodeId ?: anchorEpisodeId
         val targetIndex = dedupedEpisodes.indexOfFirst { it.id == initialEpisodeId }
-        if (restoreEpisodeId != null) {
+        if (restoreEpisodeId != null && !cinema) {
             (targetIndex - 1).coerceAtLeast(0)
         } else {
             targetIndex.coerceAtLeast(0)
@@ -614,7 +623,7 @@ fun EpisodesRow(
         }
         val index = dedupedEpisodes.indexOfFirst { it.id == restoreEpisodeId }
         if (index >= 0) {
-            val offsetPx = with(density) { (cardMetrics.cardWidth * 2f / 3f - cardMetrics.itemSpacing).roundToPx() }
+            val offsetPx = if (cinema) 0 else with(density) { (cardMetrics.cardWidth * 2f / 3f - cardMetrics.itemSpacing).roundToPx() }
             lazyListState.scrollToItem(index, scrollOffset = -offsetPx)
         }
         repeat(EPISODE_RESTORE_FOCUS_ATTEMPTS) {
@@ -633,7 +642,7 @@ fun EpisodesRow(
         if (scrollToEpisodeId.isNullOrBlank()) return@LaunchedEffect
         val index = dedupedEpisodes.indexOfFirst { it.id == scrollToEpisodeId }
         if (index < 0) return@LaunchedEffect
-        val offsetPx = with(density) { (cardMetrics.cardWidth * 2f / 3f - cardMetrics.itemSpacing).roundToPx() }
+        val offsetPx = if (cinema) 0 else with(density) { (cardMetrics.cardWidth * 2f / 3f - cardMetrics.itemSpacing).roundToPx() }
         lazyListState.scrollToItem(index, scrollOffset = -offsetPx)
         onScrollToEpisodeHandled()
     }
@@ -660,6 +669,10 @@ fun EpisodesRow(
     }
 
     val endKey = RtlKeyUtils.endDpadKey(isRtlLayout())
+    CompositionLocalProvider(
+            LocalBringIntoViewSpec provides if (cinema) com.nuvio.tv.ui.screens.home.cinema.rememberCinemaRowSpec()
+                else LocalBringIntoViewSpec.current
+        ) {
     LazyRow(
         modifier = Modifier
             .fillMaxWidth()
@@ -697,11 +710,11 @@ fun EpisodesRow(
                 false
             },
         state = lazyListState,
-        contentPadding = PaddingValues(
+        contentPadding = if (cinema) PaddingValues(start = 40.dp, end = 40.dp, bottom = 60.dp) else PaddingValues(
             horizontal = cardMetrics.rowHorizontalPadding,
             vertical = cardMetrics.rowVerticalPadding
         ),
-        horizontalArrangement = Arrangement.spacedBy(cardMetrics.itemSpacing)
+        horizontalArrangement = Arrangement.spacedBy(if (cinema) CinemaTokens.CardGap else cardMetrics.itemSpacing)
     ) {
         items(
             items = dedupedEpisodes,
@@ -726,7 +739,23 @@ fun EpisodesRow(
             val episodeOnFocusRestored = remember(isRestoreTarget, onRestoreFocusHandled) {
                 if (isRestoreTarget) onRestoreFocusHandled else null
             }
-            EpisodeCard(
+            if (cinema) {
+                CinemaEpisode(
+                    episode = episode,
+                    progress = progress,
+                    rating = imdbRating,
+                    watched = isMarkedWatched,
+                    rewatched = isMarkedRewatched,
+                    blurUnwatched = blurUnwatchedEpisodes,
+                    focusEnabled = restoreEpisodeId.isNullOrBlank() || isRestoreTarget,
+                    focusRequester = episodeFocusRequester,
+                    upFocusRequester = upFocusRequester,
+                    onFocused = episodeOnFocused,
+                    onFocusRestored = episodeOnFocusRestored,
+                    onPlay = episodeOnClick,
+                    onOptions = episodeOnLongPress
+                )
+            } else EpisodeCard(
                 episode = episode,
                 watchProgress = progress,
                 imdbRating = imdbRating,
@@ -745,6 +774,7 @@ fun EpisodesRow(
                 onFocusRestored = episodeOnFocusRestored
             )
         }
+    }
     }
 
     optionsEpisode?.let { selectedEpisode ->
