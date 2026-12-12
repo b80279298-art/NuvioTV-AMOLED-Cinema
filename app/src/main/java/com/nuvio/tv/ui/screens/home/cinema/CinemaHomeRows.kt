@@ -211,7 +211,12 @@ internal class CinemaHomeExtrasViewModel @Inject constructor(
 internal class CinemaTopic(val name: Int, val genre: String, val type: String, val posters: List<String>)
 
 @Immutable
-internal class CinemaTopics(val moods: List<CinemaTopic> = emptyList(), val genres: List<CinemaTopic> = emptyList())
+internal class CinemaTopics(val moods: List<CinemaTopic> = emptyList(), val genres: List<CinemaTopic> = emptyList()) {
+    companion object {
+        /** What Home worked out last, for Search to browse by. */
+        var last by mutableStateOf(CinemaTopics())
+    }
+}
 
 private val Moods = listOf(
     R.string.cinema_mood_edge to listOf("Thriller", "Crime"),
@@ -226,7 +231,7 @@ private val Moods = listOf(
 /** Worked out off the main thread from what the catalogues have loaded so far. */
 @Composable
 internal fun rememberCinemaTopics(rows: List<HomeRow>): State<CinemaTopics> =
-    produceState(CinemaTopics(), rows) {
+    produceState(CinemaTopics.last, rows) {
         kotlinx.coroutines.delay(300)
         value = withContext(Dispatchers.Default) {
             val byGenre = LinkedHashMap<String, MutableList<MetaPreview>>()
@@ -252,6 +257,7 @@ internal fun rememberCinemaTopics(rows: List<HomeRow>): State<CinemaTopics> =
                     }
             )
         }
+        CinemaTopics.last = value
     }
 
 /** A row stays still while its focused card is on screen, and moves just enough when it is not. */
@@ -503,10 +509,22 @@ internal fun CinemaMoodsRow(
     anchor: CinemaRowAnchor,
     onClick: (CinemaTopic) -> Unit
 ) = CinemaCardRow(stringResource(R.string.cinema_row_moods), topics, anchor, key = { it.name }) { _, topic, onFocus, requester ->
+    CinemaMoodTile(topic, style, onFocus, { onClick(topic) }, requester)
+}
+
+@Composable
+internal fun CinemaMoodTile(
+    topic: CinemaTopic,
+    style: PosterCardStyle,
+    onFocus: () -> Unit,
+    onClick: () -> Unit,
+    requester: FocusRequester,
+    modifier: Modifier = Modifier
+) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val name = stringResource(topic.name)
-    CinemaTile(name, style, onFocus, { onClick(topic) }, requester) {
+    CinemaTile(name, style, onFocus, onClick, requester, modifier) {
         Box(Modifier.fillMaxSize().background(MoodGround))
         topic.posters.forEachIndexed { index, url ->
             val spot = MoodPosters.getOrNull(index) ?: return@forEachIndexed

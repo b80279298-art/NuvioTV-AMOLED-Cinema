@@ -88,6 +88,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import com.nuvio.tv.ui.util.RtlKeyUtils
+import com.nuvio.tv.ui.theme.LocalCinemaStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
@@ -573,7 +574,49 @@ fun SearchScreen(
 
     val imeTeardownKeyBypass = remember { ImeTeardownKeyBypass() }
 
-    Box(
+    if (LocalCinemaStyle.current) {
+        fun open(item: com.nuvio.tv.domain.model.MetaPreview, source: String) {
+            com.nuvio.tv.ui.screens.detail.CinemaShelf.set(listOf(item), source)
+            HeroBackdropState.update(viewModel.getCachedBackdrop(item.id, item.apiType) ?: item.backdropUrl)
+            onNavigateToDetail(item.id, item.apiType, source)
+        }
+        CinemaSearchPage(
+            state = uiState,
+            topics = com.nuvio.tv.ui.screens.home.cinema.CinemaTopics.last,
+            isWatched = { item ->
+                val series = item.apiType.equals("series", ignoreCase = true) || item.apiType.equals("tv", ignoreCase = true)
+                if (series) item.id in watchedSeriesIds else item.id in watchedMovieIds
+            },
+            listening = isVoiceListening,
+            voiceLevel = voiceRmsLevel,
+            actions = CinemaSearchActions(
+                onQuery = { viewModel.onEvent(SearchEvent.QueryChanged(it)) },
+                onClear = { viewModel.onEvent(SearchEvent.ClearQuery) },
+                onPick = {
+                    viewModel.onEvent(SearchEvent.QueryChanged(it))
+                    viewModel.onEvent(SearchEvent.SubmitSearch)
+                },
+                onEnterResults = { viewModel.onEvent(SearchEvent.RememberSearchFromTextInput) },
+                onVoice = launchVoiceSearch.takeIf { isVoiceSearchAvailable },
+                onFocus = { viewModel.prefetchMetaOnFocus(it.id, it.rawType) },
+                onOpen = ::open,
+                onHold = { item, source -> viewModel.posterOptions.show(item, source) },
+                onLoadMore = { viewModel.onEvent(SearchEvent.LoadMoreCatalog(it.catalogId, it.addonId, it.apiType)) },
+                onRetry = { viewModel.onEvent(SearchEvent.Retry) },
+                onTopic = { topic, name ->
+                    if (uiState.discoverLocation == DiscoverLocation.OFF) {
+                        viewModel.onEvent(SearchEvent.QueryChanged(name))
+                        viewModel.onEvent(SearchEvent.SubmitSearch)
+                    } else {
+                        DiscoverRequest.put(topic.genre, topic.type)
+                        onOpenDiscover()
+                    }
+                },
+                onForget = { viewModel.onEvent(SearchEvent.RemoveRecentSearch(it)) },
+                onForgetAll = { viewModel.onEvent(SearchEvent.ClearRecentSearches) }
+            )
+        )
+    } else Box(
         modifier = Modifier
             .fillMaxSize()
             .imeTeardownKeyBypass(imeTeardownKeyBypass)

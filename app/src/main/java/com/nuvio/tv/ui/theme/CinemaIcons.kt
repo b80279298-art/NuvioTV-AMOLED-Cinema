@@ -111,6 +111,23 @@ object CinemaIcons {
     )
     val Play = build("Play", lines = emptyList(), fills = listOf("M6.2 4.300 Q6.2 2.5 7.8 3.4 L20.4 10.7 Q21.900 12 20.4 13.3 L7.8 20.6 Q6.2 21.5 6.2 19.7 Z"))
     val Info = build("Info", lines = listOf("M3 12 A9 9 0 1 0 21 12 A9 9 0 1 0 3 12 Z", "M12 11 V16.5 M12 7.500 V7.700"), stroke = 2f)
+    val Lens = build("Lens", lines = listOf(LENS, HANDLE), stroke = 2.4f)
+    val Mic = build(
+        "Mic",
+        lines = listOf("M5.5 11.500 A6.5 6.5 0 0 0 18.5 11.500 M12 18 V21 M8.8 21 H15.2"),
+        fills = listOf("M12 2.8 A3.2 3.2 0 0 1 15.2 6 V11.300 A3.2 3.2 0 0 1 8.8 11.300 V6 A3.2 3.2 0 0 1 12 2.8 Z")
+    )
+    val Keyboard = build(
+        "Keyboard",
+        lines = listOf(
+            "M5 6 H19 Q21.2 6 21.2 8.2 V15.8 Q21.2 18 19 18 H5 Q2.8 18 2.8 15.8 V8.2 Q2.8 6 5 6 Z",
+            "M6.8 10 H6.81 M10.3 10 H10.31 M13.7 10 H13.71 M17.2 10 H17.21 M8.5 14.2 H15.5"
+        )
+    )
+    val Delete = build(
+        "Delete",
+        lines = listOf("M8.5 5.5 H19 Q21 5.5 21 7.5 V16.5 Q21 18.5 19 18.5 H8.5 L2.8 12 Z M11.5 9.5 L16.5 14.5 M16.5 9.5 L11.5 14.5")
+    )
     val Next = build("Next", lines = listOf("M9 5 L16 12 L9 19"), stroke = 2.8f)
     val Plus = build("Plus", lines = listOf("M12 4.500 V19.5 M4.5 12 H19.5"), stroke = 2.4f)
     val Tick = build("Tick", lines = listOf("M5 12.5 L10 17.5 L19.5 7"), stroke = 2.4f)
