@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.player
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.theme.CinemaTokens
 import com.nuvio.tv.ui.theme.LocalCinemaStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -211,21 +213,21 @@ fun SkipIntroButton(
                     if (it.isFocused) onFocused?.invoke()
                 },
             colors = CardDefaults.colors(
-                containerColor = if (cinema) CinemaTokens.OverVideoPanel else NuvioPrimitives.neutral875.copy(alpha = 0.85f),
-                focusedContainerColor = if (cinema) Color.White else NuvioTheme.colors.Secondary
+                containerColor = if (cinema) Color(0xD1202121) else NuvioPrimitives.neutral875.copy(alpha = 0.85f),
+                focusedContainerColor = if (cinema) CinemaTokens.GlassFocused else NuvioTheme.colors.Secondary
             ),
-            scale = if (cinema) CardDefaults.scale(focusedScale = 1.06f) else CardDefaults.scale(),
-            shape = CardDefaults.shape(shape = RoundedCornerShape(if (cinema) 22.dp else NuvioTheme.radii.md))
+            scale = if (cinema) CardDefaults.scale(focusedScale = 1.04f) else CardDefaults.scale(),
+            shape = CardDefaults.shape(shape = RoundedCornerShape(if (cinema) 16.5.dp else NuvioTheme.radii.md))
         ) {
             androidx.compose.foundation.layout.Column(
                 modifier = Modifier.width(IntrinsicSize.Max)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = NuvioTheme.spacing.md),
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = if (cinema) 8.dp else NuvioTheme.spacing.md),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (!cinema) Icon(
-                        imageVector = Icons.Default.SkipNext,
+                        imageVector = CinemaGlyphs.SkipNext,
                         contentDescription = null,
                         tint = if (isFocused) NuvioTheme.colors.OnSecondary else Color.White,
                         modifier = Modifier.size(20.dp)
@@ -233,7 +235,7 @@ fun SkipIntroButton(
                     Text(
                         text = getSkipLabel(lastType, targetsPostCredits),
                         color = if (isFocused) NuvioTheme.colors.OnSecondary else Color.White,
-                        fontSize = 14.sp,
+                        fontSize = if (cinema) 13.sp else 14.sp,
                         fontWeight = if (cinema) FontWeight.SemiBold else null,
                         modifier = if (cinema) {
                             Modifier.padding(horizontal = 4.dp)

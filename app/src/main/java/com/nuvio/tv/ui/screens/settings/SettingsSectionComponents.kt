@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,7 +67,7 @@ internal fun SettingsCollapsibleSection(
             value = stringResource(if (expanded) R.string.layout_open else R.string.layout_closed),
             onClick = onToggle,
             leadingIcon = icon,
-            trailingIcon = if (expanded) Icons.Default.ExpandMore else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            trailingIcon = if (expanded) CinemaGlyphs.ChevronDown else CinemaGlyphs.ChevronRight,
             modifier = if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier,
             onFocused = onFocused
         )
@@ -189,7 +191,7 @@ internal fun SettingsResetButton(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                imageVector = Icons.Default.RestartAlt,
+                imageVector = CinemaGlyphs.Replay,
                 contentDescription = null,
                 tint = NuvioTheme.colors.TextSecondary,
                 modifier = Modifier.size(18.dp)

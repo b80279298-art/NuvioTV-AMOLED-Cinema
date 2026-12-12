@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.account
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.theme.NuvioPrimitives
 import com.nuvio.tv.ui.theme.NuvioTheme
 
@@ -118,7 +120,7 @@ fun AccountScreen(
                 }
                 item {
                     AccountActionCard(
-                        icon = Icons.Default.Person,
+                        icon = CinemaGlyphs.Person,
                         title = stringResource(R.string.account_signin_create_title),
                         description = stringResource(R.string.account_signin_create_desc),
                         onClick = onNavigateToAuthSignIn
@@ -142,7 +144,7 @@ fun AccountScreen(
                     }
                     item {
                         AccountActionCard(
-                            icon = Icons.Default.VpnKey,
+                            icon = CinemaGlyphs.Key,
                             title = stringResource(R.string.sync_generate_title),
                             description = stringResource(R.string.account_generate_sync_desc),
                             onClick = onNavigateToSyncGenerate
@@ -150,7 +152,7 @@ fun AccountScreen(
                     }
                     item {
                         AccountActionCard(
-                            icon = Icons.Default.Sync,
+                            icon = CinemaGlyphs.Sync,
                             title = stringResource(R.string.sync_claim_title),
                             description = stringResource(R.string.account_enter_sync_desc),
                             onClick = onNavigateToSyncClaim
@@ -175,7 +177,7 @@ fun AccountScreen(
                 if (SHOW_SYNC_CODE_FEATURES) {
                     item {
                         AccountActionCard(
-                            icon = Icons.Default.VpnKey,
+                            icon = CinemaGlyphs.Key,
                             title = stringResource(R.string.sync_generate_title),
                             description = stringResource(R.string.account_generate_sync_signed_in_desc),
                             onClick = onNavigateToSyncGenerate
@@ -284,7 +286,7 @@ private fun LinkedDevicesSection(
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                imageVector = Icons.Default.Devices,
+                imageVector = CinemaGlyphs.Devices,
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
                 tint = NuvioTheme.colors.TextSecondary
@@ -334,7 +336,7 @@ private fun LinkedDevicesSection(
                         shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.sm))
                     ) {
                         Icon(
-                            imageVector = Icons.Default.LinkOff,
+                            imageVector = CinemaGlyphs.LinkOff,
                             contentDescription = stringResource(R.string.cd_unlink),
                             modifier = Modifier.size(NuvioTheme.spacing.lg)
                         )
@@ -365,7 +367,7 @@ private fun SignOutButton(onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.Logout,
+                imageVector = CinemaGlyphs.Logout,
                 contentDescription = null,
                 modifier = Modifier.size(20.dp)
             )

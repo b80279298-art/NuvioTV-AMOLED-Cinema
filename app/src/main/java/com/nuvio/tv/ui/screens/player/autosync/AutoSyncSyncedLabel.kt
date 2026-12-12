@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.player.autosync
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -144,7 +146,7 @@ internal fun AutoSyncedChip(subtitleUrl: String, selected: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = Icons.Default.Sync,
+            imageVector = CinemaGlyphs.Sync,
             contentDescription = null,
             tint = contentColor,
             modifier = Modifier.size(12.dp),
@@ -166,26 +168,26 @@ internal fun AutoSyncStatusIndicator(subtitleUrl: String?, modifier: Modifier = 
 
     val colors = NuvioTheme.colors
     val (icon, color, label) = when (state) {
-        AutoSyncState.SYNCED -> Triple(Icons.Default.Check, colors.Success, R.string.autosync_status_synced)
+        AutoSyncState.SYNCED -> Triple(CinemaGlyphs.Tick, colors.Success, R.string.autosync_status_synced)
         AutoSyncState.NOT_NEEDED -> Triple(
-            Icons.AutoMirrored.Filled.ArrowForward,
+            CinemaGlyphs.ArrowRight,
             colors.TextSecondary,
             R.string.autosync_status_not_needed,
         )
-        AutoSyncState.IN_PROGRESS -> Triple(Icons.Default.Sync, colors.Warning, R.string.autosync_status_in_progress)
+        AutoSyncState.IN_PROGRESS -> Triple(CinemaGlyphs.Sync, colors.Warning, R.string.autosync_status_in_progress)
         AutoSyncState.NO_FIT -> Triple(
-            Icons.Default.PriorityHigh,
+            CinemaGlyphs.Exclamation,
             NuvioPrimitives.violet300,
             R.string.autosync_status_no_fit,
         )
         AutoSyncState.NO_REFERENCE -> Triple(
-            Icons.Default.Remove,
+            CinemaGlyphs.Minus,
             colors.TextSecondary,
             R.string.autosync_status_no_reference,
         )
-        AutoSyncState.FAILED -> Triple(Icons.Default.Close, colors.Error, R.string.autosync_status_failed)
+        AutoSyncState.FAILED -> Triple(CinemaGlyphs.Close, colors.Error, R.string.autosync_status_failed)
         AutoSyncState.DISABLED -> Triple(
-            Icons.Default.SyncDisabled,
+            CinemaGlyphs.SyncOff,
             colors.TextSecondary,
             R.string.autosync_status_disabled,
         )

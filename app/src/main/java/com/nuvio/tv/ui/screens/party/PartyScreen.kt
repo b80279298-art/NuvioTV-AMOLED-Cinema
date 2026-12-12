@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.party
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -522,7 +524,7 @@ private fun PartyContent(
                             title = stringResource(R.string.party_watch_with_party),
                             subtitle = null,
                             onClick = { onWatch(party.media) },
-                            leadingIcon = Icons.Rounded.PlayArrow,
+                            leadingIcon = CinemaGlyphs.Play,
                             modifier = Modifier.focusRequester(watchFocusRequester),
                         )
                         PartyActions(

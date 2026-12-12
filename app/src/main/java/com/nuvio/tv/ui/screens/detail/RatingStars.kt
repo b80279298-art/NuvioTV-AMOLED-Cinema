@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.detail
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -209,13 +211,13 @@ private fun Star(
             }
     ) {
         Icon(
-            imageVector = Icons.Rounded.Star,
+            imageVector = CinemaGlyphs.Star,
             contentDescription = null,
             tint = emptyColor,
             modifier = Modifier.fillMaxSize()
         )
         Icon(
-            imageVector = Icons.Rounded.Star,
+            imageVector = CinemaGlyphs.Star,
             contentDescription = null,
             tint = filledColor,
             modifier = Modifier

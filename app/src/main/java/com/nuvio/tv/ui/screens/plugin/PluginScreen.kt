@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.plugin
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.theme.NuvioPrimitives
 import com.nuvio.tv.ui.theme.NuvioTheme
 
@@ -676,7 +678,7 @@ private fun AddRepositoryInline(
                         LoadingIndicator(modifier = Modifier.size(18.dp))
                     } else {
                         Icon(
-                            imageVector = Icons.Default.Add,
+                            imageVector = CinemaGlyphs.Plus,
                             contentDescription = stringResource(R.string.cd_add),
                             modifier = Modifier.size(18.dp)
                         )
@@ -725,7 +727,7 @@ private fun ManageFromPhoneCard(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    imageVector = Icons.Default.QrCode2,
+                    imageVector = CinemaGlyphs.Qr,
                     contentDescription = null,
                     modifier = Modifier.size(28.dp),
                     tint = if (isFocused) NuvioTheme.colors.Secondary else NuvioTheme.colors.TextSecondary
@@ -745,7 +747,7 @@ private fun ManageFromPhoneCard(
                 }
             }
             Icon(
-                imageVector = Icons.Default.PhoneAndroid,
+                imageVector = CinemaGlyphs.Phone,
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
                 tint = NuvioTheme.colors.TextSecondary
@@ -834,7 +836,7 @@ private fun QrCodeOverlay(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Close,
+                        imageVector = CinemaGlyphs.Close,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
                         tint = NuvioTheme.colors.TextPrimary
@@ -1005,7 +1007,7 @@ private fun ConfirmRepoChangesDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Close,
+                                    imageVector = CinemaGlyphs.Close,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp),
                                     tint = NuvioTheme.colors.TextPrimary
@@ -1118,7 +1120,7 @@ private fun ConfirmScraperEnableDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Close,
+                                imageVector = CinemaGlyphs.Close,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp),
                                 tint = NuvioTheme.colors.TextPrimary
@@ -1153,7 +1155,7 @@ private fun ConfirmScraperEnableDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Check,
+                                imageVector = CinemaGlyphs.Tick,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp),
                                 tint = NuvioTheme.colors.OnSecondary
@@ -1304,7 +1306,7 @@ private fun RepositoryCard(
                     shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Refresh,
+                        imageVector = CinemaGlyphs.Replay,
                         contentDescription = stringResource(R.string.cd_refresh)
                     )
                 }
@@ -1325,7 +1327,7 @@ private fun RepositoryCard(
                     shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Delete,
+                        imageVector = CinemaGlyphs.Trash,
                         contentDescription = stringResource(R.string.cd_remove)
                     )
                 }
@@ -1439,7 +1441,7 @@ private fun ScraperCard(
                             LoadingIndicator(modifier = Modifier.size(NuvioTheme.spacing.lg))
                         } else {
                             Icon(
-                                imageVector = Icons.Default.PlayArrow,
+                                imageVector = CinemaGlyphs.Play,
                                 contentDescription = stringResource(R.string.cd_test),
                                 modifier = Modifier.size(NuvioTheme.spacing.lg)
                             )
@@ -1623,7 +1625,7 @@ private fun TestResultItem(result: LocalScraperResult) {
             }
 
             Icon(
-                imageVector = Icons.Default.Check,
+                imageVector = CinemaGlyphs.Tick,
                 contentDescription = null,
                 tint = NuvioPrimitives.success,
                 modifier = Modifier.size(NuvioTheme.spacing.lg)
@@ -1686,7 +1688,7 @@ private fun MessageOverlay(
                     horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
                 ) {
                     Icon(
-                        imageVector = if (isSuccess) Icons.Default.Check else Icons.Default.Close,
+                        imageVector = if (isSuccess) CinemaGlyphs.Tick else CinemaGlyphs.Close,
                         contentDescription = null,
                         tint = Color.White
                     )

@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.components
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
 import com.nuvio.tv.ui.screens.ambient.AmbientDialogEffect
 import android.view.KeyEvent as AndroidKeyEvent
 import android.view.WindowManager
@@ -106,12 +107,12 @@ class CinemaMenuItem(
 )
 
 internal object CinemaMenuIcons {
-    val Play = Icons.Filled.PlayArrow
-    val Details = Icons.Outlined.Info
-    val Add = Icons.Filled.Add
-    val Added = Icons.Filled.Check
-    val Remove = Icons.Filled.Close
-    val Restart = Icons.Filled.Refresh
+    val Play = CinemaGlyphs.Play
+    val Details = CinemaGlyphs.Info
+    val Add = CinemaGlyphs.Plus
+    val Added = CinemaGlyphs.Tick
+    val Remove = CinemaGlyphs.Close
+    val Restart = CinemaGlyphs.Replay
 }
 
 private val MenuWidth = 292.dp

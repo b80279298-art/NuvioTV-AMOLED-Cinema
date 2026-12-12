@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.components.cinemaFill
 import com.nuvio.tv.ui.theme.LocalCinemaStyle
 import com.nuvio.tv.ui.theme.NuvioTheme
@@ -284,7 +286,7 @@ internal fun SettingsBrandPanel(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Default.Settings,
+                    imageVector = CinemaGlyphs.Gear,
                     contentDescription = null,
                     tint = titleColor
                 )
@@ -497,7 +499,7 @@ internal fun SettingsRailButton(
 
                 if (!zen) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        imageVector = CinemaGlyphs.ChevronRight,
                         contentDescription = null,
                         tint = NuvioTheme.colors.TextTertiary,
                         modifier = Modifier.size(18.dp)
@@ -874,7 +876,7 @@ internal fun SettingsActionRow(
     modifier: Modifier = Modifier,
     onFocused: () -> Unit = {},
     enabled: Boolean = true,
-    trailingIcon: ImageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+    trailingIcon: ImageVector = CinemaGlyphs.ChevronRight,
     titleTrailingIcon: ImageVector? = null,
     titleTrailingIconTint: Color = NuvioTheme.colors.TextPrimary,
     leadingIcon: ImageVector? = null,
@@ -1078,7 +1080,7 @@ internal fun <T> SettingsSingleChoiceDialog(
                             if (isSelected) {
                                 Spacer(modifier = Modifier.width(NuvioTheme.spacing.md))
                                 Icon(
-                                    imageVector = Icons.Default.Check,
+                                    imageVector = CinemaGlyphs.Tick,
                                     contentDescription = null,
                                     tint = NuvioTheme.colors.Primary,
                                     modifier = Modifier.size(20.dp)
@@ -1190,7 +1192,7 @@ internal fun <T> SettingsMultiChoiceDialog(
                                 if (isSelected) {
                                     Spacer(modifier = Modifier.width(NuvioTheme.spacing.md))
                                     Icon(
-                                        imageVector = Icons.Default.Check,
+                                        imageVector = CinemaGlyphs.Tick,
                                         contentDescription = null,
                                         tint = NuvioTheme.colors.Primary,
                                         modifier = Modifier.size(20.dp)

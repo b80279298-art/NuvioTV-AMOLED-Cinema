@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import android.content.Intent
@@ -300,7 +302,7 @@ private fun AttributionDetailRow(
 
             Spacer(modifier = Modifier.width(NuvioTheme.spacing.md))
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                imageVector = CinemaGlyphs.OpenOut,
                 contentDescription = null,
                 tint = NuvioTheme.colors.TextTertiary,
                 modifier = Modifier

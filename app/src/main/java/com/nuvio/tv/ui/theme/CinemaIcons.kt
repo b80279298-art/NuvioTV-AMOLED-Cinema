@@ -111,6 +111,15 @@ object CinemaIcons {
     )
     val Play = build("Play", lines = emptyList(), fills = listOf("M6.2 4.300 Q6.2 2.5 7.8 3.4 L20.4 10.7 Q21.900 12 20.4 13.3 L7.8 20.6 Q6.2 21.5 6.2 19.7 Z"))
     val Info = build("Info", lines = listOf("M3 12 A9 9 0 1 0 21 12 A9 9 0 1 0 3 12 Z", "M12 11 V16.5 M12 7.500 V7.700"), stroke = 2f)
+    /** A page with lines of text: opens the full description. */
+    val Page = build(
+        "Page",
+        lines = listOf(
+            "M7.500 3.500 H16.5 Q19 3.5 19 6 V18 Q19 20.5 16.5 20.5 H7.5 Q5 20.5 5 18 V6 Q5 3.5 7.5 3.5 Z",
+            "M8.6 8 H15.4 M8.6 11.2 H15.4 M8.6 14.4 H12.6"
+        ),
+        stroke = 2f
+    )
     val Lens = build("Lens", lines = listOf(LENS, HANDLE), stroke = 2.4f)
     val Mic = build(
         "Mic",
@@ -143,6 +152,23 @@ object CinemaIcons {
     )
     val Back = build("Back", lines = listOf("M15.5 3 L9.5 12 L15.5 21"), stroke = 3.2f)
 
+    val AudioRing = build(
+        "AudioRing",
+        lines = listOf("M3.2 12 A8.8 8.8 0 1 0 20.8 12 A8.8 8.8 0 1 0 3.2 12 Z", "M8 10.8 V13.2 M10.7 8.8 V15.2 M13.4 9.8 V14.2 M16 10.8 V13.2")
+    )
+    val PauseRing = build(
+        "PauseRing",
+        lines = listOf("M2.5 12 A9.5 9.5 0 1 0 21.5 12 A9.5 9.5 0 1 0 2.5 12 Z", "M9.8 9 V15 M14.2 9 V15"),
+        stroke = 2.2f
+    )
+    val Layers = build(
+        "Layers",
+        lines = listOf("M12 3.8 L20.5 8.4 L12 13 L3.5 8.4 Z", "M4.2 12.4 L12 16.6 L19.800 12.4 M4.2 16 L12 20.2 L19.8 16")
+    )
+    val Episodes = build(
+        "Episodes",
+        lines = listOf("M6 8 H18 Q20.5 8 20.5 10.5 V17.5 Q20.5 20 18 20 H6 Q3.5 20 3.5 17.5 V10.5 Q3.5 8 6 8 Z", "M6 5 H18")
+    )
     val AudioBars = build("AudioBars", lines = listOf("M4 10 V14 M8 7 V17 M12 4 V20 M16 8 V16 M20 10.5 V13.5"))
     val More = build("More", lines = listOf("M5.5 12 H5.51 M12 12 H12.01 M18.5 12 H18.51"), stroke = 2.9f)
 

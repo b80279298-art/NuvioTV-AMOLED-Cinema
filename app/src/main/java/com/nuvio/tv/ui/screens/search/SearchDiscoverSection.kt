@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.search
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.components.cinemaFill
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.screens.home.HeroBackdropState
@@ -273,7 +275,7 @@ internal fun DiscoverSection(
                 EmptyScreenState(
                     title = stringResource(R.string.discover_empty_no_catalog_title),
                     subtitle = stringResource(R.string.discover_empty_no_catalog_subtitle),
-                    icon = Icons.Default.Search
+                    icon = CinemaGlyphs.Search
                 )
             }
 
@@ -281,7 +283,7 @@ internal fun DiscoverSection(
                 EmptyScreenState(
                     title = stringResource(R.string.discover_empty_no_content_title),
                     subtitle = stringResource(R.string.discover_empty_no_content_subtitle),
-                    icon = Icons.Default.Search
+                    icon = CinemaGlyphs.Search
                 )
             }
         }
@@ -391,7 +393,7 @@ private fun DiscoverDropdownPicker(
                         overflow = TextOverflow.Ellipsis
                     )
                     Icon(
-                        imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                        imageVector = if (expanded) CinemaGlyphs.ChevronUp else CinemaGlyphs.ChevronDown,
                         contentDescription = if (expanded) stringResource(R.string.cd_collapse, title) else stringResource(R.string.cd_expand, title),
                         modifier = Modifier.size(20.dp),
                         tint = if (isFocused) NuvioTheme.colors.FocusRing else NuvioTheme.colors.TextSecondary

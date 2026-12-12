@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.calendar
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import android.text.format.DateFormat
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -256,7 +258,7 @@ private fun MonthNavigation(
                 .reportFocus(previousRequester, onFocusTarget)
         ) {
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                imageVector = CinemaGlyphs.ChevronLeft,
                 contentDescription = stringResource(R.string.calendar_previous_month)
             )
         }
@@ -280,7 +282,7 @@ private fun MonthNavigation(
                 .reportFocus(nextRequester, onFocusTarget)
         ) {
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                imageVector = CinemaGlyphs.ChevronRight,
                 contentDescription = stringResource(R.string.calendar_next_month)
             )
         }

@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.addon
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.theme.NuvioMotion
 import com.nuvio.tv.ui.theme.NuvioTheme
 
@@ -217,7 +219,7 @@ fun CatalogOrderScreen(
                     horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Lock,
+                        imageVector = CinemaGlyphs.Lock,
                         contentDescription = null,
                         tint = NuvioTheme.colors.Secondary,
                     )
@@ -450,7 +452,7 @@ private fun CatalogOrderCard(
                         shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Lock,
+                            imageVector = CinemaGlyphs.Lock,
                             contentDescription = stringResource(R.string.catalog_order_pinned),
                         )
                     }
@@ -483,7 +485,7 @@ private fun CatalogOrderCard(
                         shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Reorder,
+                            imageVector = CinemaGlyphs.Grip,
                             contentDescription = stringResource(R.string.cd_reorder)
                         )
                     }

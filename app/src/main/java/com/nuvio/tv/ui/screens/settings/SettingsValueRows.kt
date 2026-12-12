@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.util.isRtlLayout
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.util.keepLtr
@@ -260,7 +262,7 @@ private fun SliderSettingsItemLayout(
                  */
                 if (showStepper) {
                     SliderStepButton(
-                        icon = Icons.Default.Remove,
+                        icon = CinemaGlyphs.Minus,
                         contentDescription = stringResource(R.string.cd_decrease),
                         enabled = enabled,
                         onClick = onDecrease,
@@ -286,7 +288,7 @@ private fun SliderSettingsItemLayout(
 
                 if (showStepper) {
                     SliderStepButton(
-                        icon = Icons.Default.Add,
+                        icon = CinemaGlyphs.Plus,
                         contentDescription = stringResource(R.string.cd_increase),
                         enabled = enabled,
                         onClick = onIncrease,

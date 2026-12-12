@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.account
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -102,7 +104,7 @@ internal fun ServerOptionsMenuHost(
             shape = IconButtonDefaults.shape(shape = CircleShape)
         ) {
             Icon(
-                imageVector = Icons.Default.MoreVert,
+                imageVector = CinemaGlyphs.More,
                 contentDescription = stringResource(R.string.server_options_content_description),
                 modifier = Modifier.size(24.dp)
             )
@@ -323,13 +325,13 @@ private fun ServerTrustConfirmationDialog(
         suppressFirstKeyUp = false
     ) {
         ServerDetailRow(
-            icon = Icons.Default.CheckCircle,
+            icon = CinemaGlyphs.TickCircle,
             label = stringResource(R.string.custom_server_verified_label),
             value = server.backendUrl,
             tint = Color(0xFF7CFF9B)
         )
         ServerDetailRow(
-            icon = Icons.Default.Lock,
+            icon = CinemaGlyphs.Lock,
             label = stringResource(R.string.custom_server_key_label),
             value = stringResource(R.string.custom_server_key_discovered),
             tint = NuvioTheme.colors.Secondary

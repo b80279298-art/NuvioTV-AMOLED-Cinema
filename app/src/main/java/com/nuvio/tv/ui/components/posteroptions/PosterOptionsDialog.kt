@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.components.posteroptions
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.compose.foundation.layout.Arrangement
@@ -213,7 +214,7 @@ fun PosterListPickerDialog(
                     )
                     if (selected) {
                         Icon(
-                            imageVector = Icons.Default.Check,
+                            imageVector = CinemaGlyphs.Tick,
                             contentDescription = null,
                             modifier = Modifier
                                 .padding(start = 12.dp)

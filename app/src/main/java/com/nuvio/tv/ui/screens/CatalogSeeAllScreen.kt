@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.domain.model.catalogRowLegacyKey
 import com.nuvio.tv.ui.theme.NuvioTheme
 
@@ -361,7 +363,7 @@ fun CatalogSeeAllScreen(
             EmptyScreenState(
                 title = stringResource(R.string.catalog_see_all_empty_title),
                 subtitle = stringResource(R.string.catalog_see_all_empty_subtitle),
-                icon = Icons.Default.GridView
+                icon = CinemaGlyphs.Grid
             )
         }
 

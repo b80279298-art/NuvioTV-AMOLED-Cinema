@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.account
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.theme.NuvioPrimitives
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.util.contentTextDirection
@@ -104,7 +106,7 @@ fun AccountSettingsContent(
                 }
                 item(key = "account_sign_in_qr") {
                     SettingsActionButton(
-                        icon = Icons.Default.VpnKey,
+                        icon = CinemaGlyphs.Key,
                         title = stringResource(
                             if (viewModel.usesEmailPasswordLogin) R.string.account_signin_email_title else R.string.account_signin_qr_title
                         ),
@@ -440,7 +442,7 @@ private fun StatusCard(label: String, value: String) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
-            imageVector = Icons.Default.CheckCircle,
+            imageVector = CinemaGlyphs.TickCircle,
             contentDescription = null,
             modifier = Modifier.size(NuvioTheme.spacing.lg),
             tint = NuvioTheme.colors.Secondary
@@ -486,7 +488,7 @@ private fun SignOutSettingsButton(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.Logout,
+                imageVector = CinemaGlyphs.Logout,
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
                 tint = Color(0xFFF44336)

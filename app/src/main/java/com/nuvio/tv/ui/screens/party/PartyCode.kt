@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.party
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import android.view.KeyEvent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -229,7 +231,7 @@ internal fun CodeKeypad(
                 modifier = Modifier.weight(1f),
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.Backspace,
+                    imageVector = CinemaGlyphs.Delete,
                     contentDescription = stringResource(R.string.action_delete),
                     modifier = Modifier.size(20.dp),
                 )

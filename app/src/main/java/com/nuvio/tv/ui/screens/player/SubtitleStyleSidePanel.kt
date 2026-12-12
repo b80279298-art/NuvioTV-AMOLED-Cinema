@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.player
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.util.keepLtr
 
@@ -161,14 +163,14 @@ internal fun SubtitleStyleSidePanel(
                 ) {
                     SubtitleStyleSettingRow {
                         SubtitleStyleStepperButton(
-                            icon = Icons.Default.Remove,
+                            icon = CinemaGlyphs.Minus,
                             contentDescription = stringResource(R.string.cd_decrease),
                             onClick = { onEvent(PlayerEvent.OnSetSubtitleSize(subtitleStyle.size - 10)) },
                             modifier = Modifier.focusRequester(firstItemFocusRequester)
                         )
                         SubtitleStyleValueDisplay(text = "${subtitleStyle.size}%")
                         SubtitleStyleStepperButton(
-                            icon = Icons.Default.Add,
+                            icon = CinemaGlyphs.Plus,
                             contentDescription = stringResource(R.string.cd_increase),
                             onClick = { onEvent(PlayerEvent.OnSetSubtitleSize(subtitleStyle.size + 10)) }
                         )
@@ -227,7 +229,7 @@ internal fun SubtitleStyleSidePanel(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             SubtitleStyleStepperButton(
-                                icon = Icons.Default.Remove,
+                                icon = CinemaGlyphs.Minus,
                                 contentDescription = stringResource(R.string.cd_decrease),
                                 onClick = {
                                     val newAlpha = (currentAlphaPercent - 10).coerceAtLeast(0) / 100f
@@ -236,7 +238,7 @@ internal fun SubtitleStyleSidePanel(
                             )
                             SubtitleStyleValueDisplay(text = "$currentAlphaPercent%")
                             SubtitleStyleStepperButton(
-                                icon = Icons.Default.Add,
+                                icon = CinemaGlyphs.Plus,
                                 contentDescription = stringResource(R.string.cd_increase),
                                 onClick = {
                                     val newAlpha = (currentAlphaPercent + 10).coerceAtMost(100) / 100f
@@ -255,14 +257,14 @@ internal fun SubtitleStyleSidePanel(
                     ) {
                         SubtitleStyleSettingRow {
                             SubtitleStyleStepperButton(
-                                icon = Icons.Default.Remove,
+                                icon = CinemaGlyphs.Minus,
                                 onClick = {
                                     dispatchStyleEvent(PlayerEvent.OnSetSubtitleHdrBrightness(subtitleStyle.hdrBrightness - 10))
                                 }
                             )
                             SubtitleStyleValueDisplay(text = "${subtitleStyle.hdrBrightness}%")
                             SubtitleStyleStepperButton(
-                                icon = Icons.Default.Add,
+                                icon = CinemaGlyphs.Plus,
                                 onClick = {
                                     dispatchStyleEvent(PlayerEvent.OnSetSubtitleHdrBrightness(subtitleStyle.hdrBrightness + 10))
                                 }
@@ -322,13 +324,13 @@ internal fun SubtitleStyleSidePanel(
                 ) {
                     SubtitleStyleSettingRow {
                         SubtitleStyleStepperButton(
-                            icon = Icons.Default.Remove,
+                            icon = CinemaGlyphs.Minus,
                             contentDescription = stringResource(R.string.cd_decrease),
                             onClick = { dispatchStyleEvent(PlayerEvent.OnSetSubtitleVerticalOffset(subtitleStyle.verticalOffset - 5)) }
                         )
                         SubtitleStyleValueDisplay(text = subtitleStyle.verticalOffset.toString())
                         SubtitleStyleStepperButton(
-                            icon = Icons.Default.Add,
+                            icon = CinemaGlyphs.Plus,
                             contentDescription = stringResource(R.string.cd_increase),
                             onClick = { dispatchStyleEvent(PlayerEvent.OnSetSubtitleVerticalOffset(subtitleStyle.verticalOffset + 5)) }
                         )
@@ -502,7 +504,7 @@ private fun SubtitleStyleColorChip(
         shape = IconButtonDefaults.shape(shape = CircleShape)
     ) {
         if (isSelected) {
-            Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(15.dp))
+            Icon(CinemaGlyphs.Tick, contentDescription = null, modifier = Modifier.size(15.dp))
         }
     }
 }

@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -231,7 +233,7 @@ private fun AppIconOptionCard(
                 if (selected) {
                     Spacer(modifier = Modifier.width(6.dp))
                     Icon(
-                        imageVector = Icons.Default.Check,
+                        imageVector = CinemaGlyphs.Tick,
                         contentDescription = null,
                         tint = NuvioTheme.colors.Primary,
                         modifier = Modifier.size(18.dp)

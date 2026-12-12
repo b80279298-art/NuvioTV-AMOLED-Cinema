@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
@@ -234,7 +236,7 @@ private fun CinemaSettingsRow(
                 modifier = Modifier.weight(1f)
             )
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                imageVector = CinemaGlyphs.ChevronRight,
                 contentDescription = null,
                 tint = NuvioTheme.colors.TextSecondary,
                 modifier = Modifier.size(20.dp)

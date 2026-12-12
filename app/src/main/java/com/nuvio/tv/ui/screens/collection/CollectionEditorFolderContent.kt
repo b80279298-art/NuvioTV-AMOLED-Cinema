@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.collection
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.activity.compose.BackHandler
@@ -820,7 +822,7 @@ fun FolderEditorContent(
                         },
                     enabled = uiState.movingSourceKey == null
                 ) {
-                    Icon(Icons.Default.Add, null)
+                    Icon(CinemaGlyphs.Plus, null)
                     Spacer(modifier = Modifier.width(NuvioTheme.spacing.sm))
                     Text(stringResource(R.string.collections_editor_add_catalog))
                 }
@@ -838,7 +840,7 @@ fun FolderEditorContent(
                         },
                     enabled = uiState.movingSourceKey == null
                 ) {
-                    Icon(Icons.Default.Add, null)
+                    Icon(CinemaGlyphs.Plus, null)
                     Spacer(modifier = Modifier.width(NuvioTheme.spacing.sm))
                     Text(stringResource(R.string.collections_editor_add_tmdb_source))
                 }
@@ -856,7 +858,7 @@ fun FolderEditorContent(
                         },
                     enabled = uiState.movingSourceKey == null
                 ) {
-                    Icon(Icons.Default.Add, null)
+                    Icon(CinemaGlyphs.Plus, null)
                     Spacer(modifier = Modifier.width(NuvioTheme.spacing.sm))
                     Text(stringResource(R.string.collections_editor_add_trakt_source))
                 }
@@ -1027,7 +1029,7 @@ fun FolderEditorContent(
                         shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Reorder,
+                            imageVector = CinemaGlyphs.Grip,
                             contentDescription = stringResource(R.string.cd_reorder)
                         )
                     }
@@ -1054,7 +1056,7 @@ fun FolderEditorContent(
                             ),
                             shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
                         ) {
-                            Icon(Icons.Default.Edit, stringResource(R.string.cd_edit))
+                            Icon(CinemaGlyphs.Pencil, stringResource(R.string.cd_edit))
                         }
                     }
                     if (traktSource != null) {
@@ -1080,7 +1082,7 @@ fun FolderEditorContent(
                             ),
                             shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
                         ) {
-                            Icon(Icons.Default.Edit, stringResource(R.string.cd_edit))
+                            Icon(CinemaGlyphs.Pencil, stringResource(R.string.cd_edit))
                         }
                     }
                     Button(
@@ -1105,7 +1107,7 @@ fun FolderEditorContent(
                         ),
                         shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
                     ) {
-                        Icon(Icons.Default.Close, stringResource(R.string.cd_remove))
+                        Icon(CinemaGlyphs.Close, stringResource(R.string.cd_remove))
                     }
                 }
             }

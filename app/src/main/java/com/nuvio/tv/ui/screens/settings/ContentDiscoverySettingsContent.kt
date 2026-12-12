@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -149,14 +151,14 @@ private fun ContentDiscoveryHub(
                     title = stringResource(R.string.addon_title),
                     subtitle = stringResource(R.string.settings_content_discovery_addons_list_subtitle),
                     onClick = onNavigateToAddons,
-                    leadingIcon = Icons.Default.Extension,
+                    leadingIcon = CinemaGlyphs.Puzzle,
                     modifier = rowModifier(ADDONS_ROW)
                 )
                 SettingsActionRow(
                     title = stringResource(R.string.settings_media_servers),
                     subtitle = stringResource(R.string.settings_media_servers_subtitle),
                     onClick = onNavigateToServers,
-                    leadingIcon = Icons.Default.Dns,
+                    leadingIcon = CinemaGlyphs.Server,
                     modifier = Modifier.focusRequester(serversFocusRequester)
                 )
                 if (showPlugins) {
@@ -164,7 +166,7 @@ private fun ContentDiscoveryHub(
                         title = stringResource(R.string.plugin_title),
                         subtitle = stringResource(R.string.settings_content_discovery_plugins_subtitle),
                         onClick = onNavigateToPlugins,
-                        leadingIcon = Icons.Default.Power,
+                        leadingIcon = CinemaGlyphs.Power,
                         modifier = rowModifier(PLUGINS_ROW)
                     )
                 }
@@ -179,7 +181,7 @@ private fun ContentDiscoveryHub(
                             title = stringResource(R.string.addon_reorder_title),
                             subtitle = stringResource(R.string.addon_reorder_subtitle),
                             onClick = onNavigateToCatalogOrder,
-                            leadingIcon = Icons.Default.Reorder,
+                            leadingIcon = CinemaGlyphs.Grip,
                             modifier = rowModifier(CATALOG_ORDER_ROW)
                         )
                     }
@@ -188,7 +190,7 @@ private fun ContentDiscoveryHub(
                             title = stringResource(R.string.collections_card_title),
                             subtitle = stringResource(R.string.collections_card_subtitle),
                             onClick = onNavigateToCollections,
-                            leadingIcon = Icons.Default.FolderOpen,
+                            leadingIcon = CinemaGlyphs.Folder,
                             modifier = rowModifier(COLLECTIONS_ROW)
                         )
                     }

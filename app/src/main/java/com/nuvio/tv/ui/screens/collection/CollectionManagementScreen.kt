@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.collection
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.semantics.Role
@@ -792,7 +794,7 @@ private fun CollectionListItem(
                     shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Reorder,
+                        imageVector = CinemaGlyphs.Grip,
                         contentDescription = stringResource(R.string.cd_reorder)
                     )
                 }
@@ -816,7 +818,7 @@ private fun CollectionListItem(
                     ),
                     shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
                 ) {
-                    Icon(Icons.Default.Edit, stringResource(R.string.cd_edit))
+                    Icon(CinemaGlyphs.Pencil, stringResource(R.string.cd_edit))
                 }
 
                 Button(
@@ -838,7 +840,7 @@ private fun CollectionListItem(
                     ),
                     shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
                 ) {
-                    Icon(Icons.Default.Delete, stringResource(R.string.cd_delete))
+                    Icon(CinemaGlyphs.Trash, stringResource(R.string.cd_delete))
                 }
             }
         }

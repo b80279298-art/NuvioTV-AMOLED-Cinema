@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.player
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.components.overVideoPanel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -161,7 +163,7 @@ private fun ChapterItem(
                 Box(modifier = Modifier.width(28.dp), contentAlignment = Alignment.Center) {
                     if (isCurrent) {
                         Icon(
-                            imageVector = Icons.Default.PlayArrow,
+                            imageVector = CinemaGlyphs.Play,
                             contentDescription = stringResource(R.string.cd_current),
                             tint = NuvioTheme.colors.Primary,
                             modifier = Modifier.size(20.dp)

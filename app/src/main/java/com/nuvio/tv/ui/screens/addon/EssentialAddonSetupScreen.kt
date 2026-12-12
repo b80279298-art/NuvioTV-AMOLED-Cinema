@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.addon
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.compose.animation.AnimatedVisibility
@@ -181,7 +183,7 @@ fun EssentialAddonSetupScreen(
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.PhoneAndroid,
+                            imageVector = CinemaGlyphs.Phone,
                             contentDescription = null,
                             tint = NuvioTheme.colors.Primary
                         )
@@ -205,7 +207,7 @@ fun EssentialAddonSetupScreen(
                             ),
                             shape = ButtonDefaults.shape(RoundedCornerShape(50))
                         ) {
-                            Icon(imageVector = Icons.Default.QrCode2, contentDescription = null)
+                            Icon(imageVector = CinemaGlyphs.Qr, contentDescription = null)
                             Text(text = stringResource(R.string.essential_addon_show_qr))
                         }
                     }

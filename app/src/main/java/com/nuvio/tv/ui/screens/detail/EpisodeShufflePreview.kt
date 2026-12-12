@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.detail
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -115,7 +117,7 @@ internal fun EpisodeShufflePreview(
                     onClick = { if (!starting) onBack() },
                     modifier = Modifier.focusRequester(backFocus).focusProperties { down = playFocus }
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(CinemaGlyphs.ArrowLeft, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text(stringResource(R.string.action_back), modifier = Modifier.padding(start = 8.dp))
                 }
                 Text(meta.name, style = MaterialTheme.typography.titleLarge, color = NuvioTheme.colors.TextPrimary,
@@ -165,7 +167,7 @@ internal fun EpisodeShufflePreview(
                                 onClick = { if (!starting) onShuffleAgain() },
                                 modifier = Modifier.focusProperties { up = backFocus; down = FocusRequester.Cancel }
                             ) {
-                                Icon(Icons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(CinemaGlyphs.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Text(stringResource(R.string.shuffle_again), modifier = Modifier.padding(start = 8.dp))
                             }
                         }
@@ -216,7 +218,7 @@ private fun ShuffleEpisodeArtwork(episode: Video, isWatched: Boolean, hidden: Bo
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(if (hidden) Icons.Default.VisibilityOff else Icons.Default.Shuffle, contentDescription = null,
+            Icon(if (hidden) CinemaGlyphs.EyeOff else CinemaGlyphs.Shuffle, contentDescription = null,
                 tint = NuvioTheme.colors.TextSecondary, modifier = Modifier.size(48.dp))
             if (hidden) Text(stringResource(R.string.shuffle_artwork_hidden), style = MaterialTheme.typography.bodySmall,
                 color = NuvioTheme.colors.TextSecondary)

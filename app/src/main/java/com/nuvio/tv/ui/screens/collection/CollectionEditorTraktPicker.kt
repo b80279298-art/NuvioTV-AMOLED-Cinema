@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.collection
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.compose.foundation.layout.Arrangement
@@ -190,12 +192,12 @@ private fun TraktSourceForm(
                 primary = false,
                 modifier = Modifier.focusRequester(searchButtonFocusRequester)
             ) {
-                Icon(Icons.Default.Search, contentDescription = null)
+                Icon(CinemaGlyphs.Search, contentDescription = null)
                 Spacer(modifier = Modifier.width(NuvioTheme.spacing.sm))
                 Text(stringResource(R.string.collections_editor_tmdb_search))
             }
             TmdbActionButton(onClick = onAddFromInput, primary = true) {
-                Icon(Icons.Default.Add, contentDescription = null)
+                Icon(CinemaGlyphs.Plus, contentDescription = null)
                 Spacer(modifier = Modifier.width(NuvioTheme.spacing.sm))
                 Text(stringResource(if (isEditing) R.string.collections_editor_save_source else R.string.collections_editor_add_source))
             }

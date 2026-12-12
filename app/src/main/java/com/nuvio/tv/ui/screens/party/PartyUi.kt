@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.party
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
@@ -251,7 +253,7 @@ internal fun OpenSeat(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = Icons.Rounded.Add,
+            imageVector = CinemaGlyphs.Plus,
             contentDescription = null,
             tint = NuvioTheme.colors.TextSecondary,
             modifier = Modifier.size(size * 0.42f),

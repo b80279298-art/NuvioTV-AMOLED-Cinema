@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.components
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
 import androidx.compose.ui.graphics.Color
 import com.nuvio.tv.ui.theme.CinemaTokens
 import com.nuvio.tv.ui.theme.LocalCinemaStyle
@@ -110,7 +111,7 @@ fun RefreshFilterChip(
         shape = FilterChipDefaults.shape(shape = RoundedCornerShape(20.dp))
     ) {
         Icon(
-            imageVector = Icons.Rounded.Refresh,
+            imageVector = CinemaGlyphs.Replay,
             contentDescription = stringResource(R.string.cd_refresh),
             modifier = Modifier
                 .size(20.dp)

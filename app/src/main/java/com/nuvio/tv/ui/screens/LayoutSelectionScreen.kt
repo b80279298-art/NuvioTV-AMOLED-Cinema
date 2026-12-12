@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.compose.foundation.BorderStroke
@@ -260,7 +262,7 @@ private fun LayoutOptionCard(
 
             if (isSelected) {
                 Icon(
-                    imageVector = Icons.Default.Check,
+                    imageVector = CinemaGlyphs.Tick,
                     contentDescription = stringResource(R.string.cd_selected),
                     tint = NuvioTheme.colors.FocusRing,
                     modifier = Modifier

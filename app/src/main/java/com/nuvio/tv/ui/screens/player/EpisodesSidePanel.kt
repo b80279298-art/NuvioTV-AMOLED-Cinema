@@ -5,6 +5,8 @@
 
 package com.nuvio.tv.ui.screens.player
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.components.overVideoPanel
 import com.nuvio.tv.ui.util.isRtlLayout
 import androidx.compose.ui.semantics.Role
@@ -927,7 +929,7 @@ private fun EpisodeItem(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Visibility,
+                            imageVector = CinemaGlyphs.Eye,
                             contentDescription = stringResource(R.string.cd_current),
                             tint = NuvioTheme.colors.Primary,
                             modifier = Modifier.size(14.dp)
@@ -944,7 +946,7 @@ private fun EpisodeItem(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Check,
+                            imageVector = CinemaGlyphs.Tick,
                             contentDescription = null,
                             tint = NuvioTheme.colors.Primary,
                             modifier = Modifier.size(14.dp)

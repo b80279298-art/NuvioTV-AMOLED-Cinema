@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.collection
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.activity.compose.BackHandler
@@ -574,7 +576,7 @@ fun CollectionEditorScreen(
                             }
                         }
                 ) {
-                    Icon(imageVector = Icons.Default.Add, contentDescription = null)
+                    Icon(imageVector = CinemaGlyphs.Plus, contentDescription = null)
                     Spacer(modifier = Modifier.width(NuvioTheme.spacing.sm))
                     Text(stringResource(R.string.collections_editor_add_folder))
                 }
@@ -787,7 +789,7 @@ private fun FolderListItem(
                     shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Reorder,
+                        imageVector = CinemaGlyphs.Grip,
                         contentDescription = stringResource(R.string.cd_reorder)
                     )
                 }
@@ -810,7 +812,7 @@ private fun FolderListItem(
                     ),
                     shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
                 ) {
-                    Icon(Icons.Default.Edit, stringResource(R.string.cd_edit))
+                    Icon(CinemaGlyphs.Pencil, stringResource(R.string.cd_edit))
                 }
                 Button(
                     onClick = onDelete,
@@ -831,7 +833,7 @@ private fun FolderListItem(
                     ),
                     shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
                 ) {
-                    Icon(Icons.Default.Delete, stringResource(R.string.cd_delete))
+                    Icon(CinemaGlyphs.Trash, stringResource(R.string.cd_delete))
                 }
             }
         }

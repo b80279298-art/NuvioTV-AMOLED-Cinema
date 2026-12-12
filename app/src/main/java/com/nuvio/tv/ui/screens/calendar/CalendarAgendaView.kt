@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.calendar
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -134,7 +136,7 @@ internal fun CalendarAgendaView(
                 EmptyScreenState(
                     title = stringResource(R.string.calendar_empty_title),
                     subtitle = stringResource(R.string.calendar_empty_subtitle),
-                    icon = Icons.Default.CalendarMonth
+                    icon = CinemaGlyphs.Calendar
                 )
             }
         }

@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.party
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -256,7 +258,7 @@ private fun MemberRow(
         }
         if (onRemove != null) {
             Icon(
-                imageVector = Icons.Rounded.Close,
+                imageVector = CinemaGlyphs.Close,
                 contentDescription = stringResource(R.string.party_remove),
                 tint = NuvioTheme.colors.TextTertiary,
                 modifier = Modifier.size(20.dp),
@@ -348,7 +350,7 @@ internal fun HostSettings(
 @Composable
 internal fun HostOnlyNote(modifier: Modifier = Modifier) {
     PartyHint(
-        icon = Icons.Rounded.Lock,
+        icon = CinemaGlyphs.Lock,
         text = stringResource(R.string.party_host_only_note),
         modifier = modifier,
     )
@@ -391,18 +393,18 @@ internal fun PartyActions(
             title = stringResource(R.string.party_leave),
             subtitle = null,
             onClick = onLeave,
-            leadingIcon = Icons.AutoMirrored.Rounded.Logout,
+            leadingIcon = CinemaGlyphs.Logout,
         )
         if (party.isHost && party.members.size > 1) {
             SettingsActionRow(
                 title = stringResource(R.string.party_end),
                 subtitle = null,
                 onClick = { confirmEnd = true },
-                leadingIcon = Icons.Rounded.StopCircle,
+                leadingIcon = CinemaGlyphs.StopRing,
             )
         }
         PartyHint(
-            icon = Icons.Rounded.Smartphone,
+            icon = CinemaGlyphs.Phone,
             text = stringResource(R.string.party_phone_chat_note),
         )
     }

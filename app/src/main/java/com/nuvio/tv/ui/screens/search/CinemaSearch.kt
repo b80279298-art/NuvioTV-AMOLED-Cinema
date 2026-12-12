@@ -1,5 +1,11 @@
 package com.nuvio.tv.ui.screens.search
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.ui.geometry.CornerRadius
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.CubicBezierEasing
@@ -174,6 +180,7 @@ internal class CinemaSearchActions(
     val onPick: (String) -> Unit,
     val onEnterResults: () -> Unit,
     val onVoice: (() -> Unit)?,
+    val onCancelVoice: () -> Unit,
     val onFocus: (MetaPreview) -> Unit,
     val onOpen: (MetaPreview, String) -> Unit,
     val onHold: (MetaPreview, String) -> Unit,
@@ -195,11 +202,19 @@ internal fun CinemaSearchPage(
     topics: CinemaTopics,
     isWatched: (MetaPreview) -> Boolean,
     listening: Boolean,
-    voiceLevel: Float,
+    voiceLevel: () -> Float,
+    heard: String,
     actions: CinemaSearchActions
 ) {
     val act by rememberUpdatedState(actions)
     val query = state.query
+    // Keys can come faster than the page redraws, so typing builds on the last letter sent.
+    val sent = remember { arrayOf(query) }
+    LaunchedEffect(query) { sent[0] = query }
+    fun send(text: String) {
+        sent[0] = text
+        if (text.isEmpty()) act.onClear() else act.onQuery(text)
+    }
     val trimmed = query.trim()
     val searching = trimmed.length >= MIN_SEARCH_QUERY_LENGTH
     val hits = remember(state.catalogRows, trimmed) { if (searching) hitsOf(state.catalogRows, trimmed) else emptyList() }
@@ -251,6 +266,7 @@ internal fun CinemaSearchPage(
     }
 
     BackHandler(enabled = !keysShown) { backToKeys() }
+    BackHandler(enabled = listening) { act.onCancelVoice() }
 
     val away = animateFloatAsState(if (keysShown) 0f else 1f, tween(500, easing = Settle), label = "searchKeys")
     val direction = if (isRtlLayout()) -1 else 1
@@ -292,7 +308,7 @@ internal fun CinemaSearchPage(
                 if (native.keyCode == AndroidKeyEvent.KEYCODE_DEL) {
                     if (query.isEmpty()) return@onPreviewKeyEvent false
                     backToKeys()
-                    if (query.length == 1) act.onClear() else act.onQuery(query.dropLast(1))
+                    send(sent[0].dropLast(1))
                     return@onPreviewKeyEvent true
                 }
                 val typed = native.unicodeChar
@@ -300,7 +316,7 @@ internal fun CinemaSearchPage(
                     if (native.keyCode != AndroidKeyEvent.KEYCODE_SPACE || query.isEmpty()) return@onPreviewKeyEvent false
                 }
                 backToKeys()
-                act.onQuery(query + typed.toChar())
+                send(sent[0] + typed.toChar())
                 true
             }
     ) {
@@ -360,8 +376,10 @@ internal fun CinemaSearchPage(
             QueryLine(
                 query = query,
                 listening = listening,
+                voiceLevel = voiceLevel,
+                heard = heard,
                 typing = typing,
-                onQuery = { if (it.isEmpty()) act.onClear() else act.onQuery(it) },
+                onQuery = { send(it) },
                 onDone = { typing = false; backToKeys() }
             )
             Column(
@@ -390,9 +408,9 @@ internal fun CinemaSearchPage(
                     onDigits = { digits = it },
                     onVoice = act.onVoice,
                     onSystemKeyboard = { typing = true },
-                    onType = { act.onQuery(query + it) },
-                    onDelete = { if (query.length <= 1) act.onClear() else act.onQuery(query.dropLast(1)) },
-                    onClear = { act.onClear() }
+                    onType = { send(sent[0] + it) },
+                    onDelete = { send(sent[0].dropLast(1)) },
+                    onClear = { send("") }
                 )
             }
         }
@@ -403,6 +421,8 @@ internal fun CinemaSearchPage(
 private fun QueryLine(
     query: String,
     listening: Boolean,
+    voiceLevel: () -> Float,
+    heard: String,
     typing: Boolean,
     onQuery: (String) -> Unit,
     onDone: () -> Unit
@@ -414,7 +434,7 @@ private fun QueryLine(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(15.dp)
     ) {
-        Icon(CinemaIcons.Lens, null, Modifier.size(31.dp), tint = QueryEmpty)
+        if (listening) VoiceWave(voiceLevel) else Icon(CinemaIcons.Lens, null, Modifier.size(31.dp), tint = QueryEmpty)
         if (typing) {
             // The TV's own keyboard, for other languages.
             val requester = remember { FocusRequester() }
@@ -449,13 +469,39 @@ private fun QueryLine(
         } else {
             Text(
                 text = when {
+                    listening && heard.isNotEmpty() -> heard
                     listening -> stringResource(R.string.cinema_search_listening)
                     query.isEmpty() -> stringResource(R.string.cinema_search_prompt)
                     else -> query
                 },
                 style = style,
-                color = ink,
+                color = if (listening && heard.isNotEmpty()) QueryTyped else ink,
                 maxLines = 1
+            )
+        }
+    }
+}
+
+/** Five bars that follow the voice, and breathe while it is quiet. */
+@Composable
+private fun VoiceWave(level: () -> Float) {
+    val beat = rememberInfiniteTransition(label = "voiceWave").animateFloat(
+        initialValue = 0f,
+        targetValue = (2 * Math.PI).toFloat(),
+        animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing)),
+        label = "voiceWaveBeat"
+    )
+    val loud = animateFloatAsState(level(), tween(90), label = "voiceWaveLevel")
+    Canvas(Modifier.size(31.dp)) {
+        val bar = size.width / 9f
+        for (i in 0 until 5) {
+            val swing = 0.5f + 0.5f * kotlin.math.sin(beat.value + i * 1.25f)
+            val tall = size.height * (0.16f + 0.10f * swing + 0.70f * loud.value * (0.45f + 0.55f * swing))
+            drawRoundRect(
+                color = Color.White,
+                topLeft = Offset(i * 2 * bar, (size.height - tall) / 2f),
+                size = Size(bar, tall),
+                cornerRadius = CornerRadius(bar / 2f)
             )
         }
     }
@@ -515,7 +561,7 @@ private val WordText = cinemaText(14f, 17f)
 private fun Keys(
     digits: Boolean,
     listening: Boolean,
-    voiceLevel: Float,
+    voiceLevel: () -> Float,
     requester: (String) -> FocusRequester,
     onFocused: (String) -> Unit,
     toResults: () -> Boolean,
@@ -541,7 +587,7 @@ private fun Keys(
             KeyTab(
                 "key:voice", requester, onFocused, onVoice,
                 chosen = listening, icon = CinemaIcons.Mic, label = stringResource(R.string.cd_voice_search),
-                glow = if (listening) voiceLevel else 0f
+                glow = if (listening) voiceLevel else null
             )
         }
         KeyTab(
@@ -612,7 +658,7 @@ private fun RowScope.KeyTab(
     text: String? = null,
     icon: ImageVector? = null,
     label: String? = null,
-    glow: Float = 0f,
+    glow: (() -> Float)? = null,
     modifier: Modifier = Modifier
 ) {
     Plate(
@@ -620,7 +666,7 @@ private fun RowScope.KeyTab(
         onClick = onClick,
         shape = RoundedCornerShape(13.dp),
         rest = if (chosen) Chosen else Color.Transparent,
-        focusedColor = if (glow > 0.15f) Color.White else Lit,
+        focusedColor = if (glow != null) Color.White else Lit,
         onFocus = { onFocused(key) },
         label = label,
         modifier = modifier.weight(1f).fillMaxHeight()
@@ -630,7 +676,7 @@ private fun RowScope.KeyTab(
             Icon(
                 icon, null,
                 Modifier.align(Alignment.Center).size(17.dp).graphicsLayer {
-                    scaleX = 1f + 0.35f * glow
+                    scaleX = 1f + 0.35f * (glow?.invoke() ?: 0f)
                     scaleY = scaleX
                 },
                 tint = ink

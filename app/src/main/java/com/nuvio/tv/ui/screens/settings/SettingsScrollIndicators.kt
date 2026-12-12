@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.compose.animation.AnimatedVisibility
@@ -46,7 +48,7 @@ internal fun BoxScope.SettingsVerticalScrollIndicators(
         exit = fadeOut(animationSpec = tween(INDICATOR_FADE_MS))
     ) {
         Icon(
-            imageVector = Icons.Default.KeyboardArrowUp,
+            imageVector = CinemaGlyphs.ChevronUp,
             contentDescription = null,
             tint = NuvioTheme.colors.TextSecondary.copy(alpha = 0.55f),
             modifier = Modifier.size(IndicatorIconSize)
@@ -61,7 +63,7 @@ internal fun BoxScope.SettingsVerticalScrollIndicators(
         exit = fadeOut(animationSpec = tween(INDICATOR_FADE_MS))
     ) {
         Icon(
-            imageVector = Icons.Default.KeyboardArrowDown,
+            imageVector = CinemaGlyphs.ChevronDown,
             contentDescription = null,
             tint = NuvioTheme.colors.TextSecondary.copy(alpha = 0.55f),
             modifier = Modifier.size(IndicatorIconSize)
@@ -83,7 +85,7 @@ internal fun BoxScope.SettingsHorizontalScrollIndicators(
         exit = fadeOut(animationSpec = tween(INDICATOR_FADE_MS))
     ) {
         Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+            imageVector = CinemaGlyphs.ChevronLeft,
             contentDescription = null,
             tint = NuvioTheme.colors.TextSecondary.copy(alpha = 0.55f),
             modifier = Modifier.size(IndicatorIconSize)
@@ -98,7 +100,7 @@ internal fun BoxScope.SettingsHorizontalScrollIndicators(
         exit = fadeOut(animationSpec = tween(INDICATOR_FADE_MS))
     ) {
         Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            imageVector = CinemaGlyphs.ChevronRight,
             contentDescription = null,
             tint = NuvioTheme.colors.TextSecondary.copy(alpha = 0.55f),
             modifier = Modifier.size(IndicatorIconSize)

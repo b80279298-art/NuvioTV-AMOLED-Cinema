@@ -2,8 +2,8 @@
 
 package com.nuvio.tv.ui.screens.player
 
-import com.nuvio.tv.ui.theme.CinemaTokens
-import com.nuvio.tv.ui.theme.LocalCinemaStyle
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.util.isRtlLayout
 import com.nuvio.tv.ui.theme.NuvioTheme
 
@@ -93,7 +93,7 @@ import com.nuvio.tv.ui.screens.player.autosync.AutoSyncPreferences
 import com.nuvio.tv.ui.screens.player.autosync.AutoSyncStatusIndicator
 import com.nuvio.tv.ui.screens.player.autosync.AutoSyncedChip
 
-private const val SubtitleOffLanguageKey = "__off__"
+internal const val SubtitleOffLanguageKey = "__off__"
 private const val SubtitleUnknownLanguageKey = "__unknown__"
 private const val SubtitleFocusTag = "SubtitleFocus"
 
@@ -422,18 +422,12 @@ internal fun SubtitleSelectionOverlay(
         requestStyleFocus(targetKey = styleTargetKey, reason = "option_to_style")
     }
 
-    val cinema = LocalCinemaStyle.current
     PlayerOverlayScaffold(
-        asPanel = cinema,
         visible = visible,
         onDismiss = onDismiss,
         modifier = modifier,
         captureKeys = false,
-        contentPadding = if (cinema) {
-            PaddingValues(horizontal = CinemaTokens.SideMargin, vertical = 36.dp)
-        } else {
-            PaddingValues(start = 52.dp, end = 52.dp, top = 36.dp, bottom = 76.dp)
-        }
+        contentPadding = PaddingValues(start = 52.dp, end = 52.dp, top = 36.dp, bottom = 76.dp)
     ) {
         LaunchedEffect(visible) {
             if (!visible) return@LaunchedEffect
@@ -505,14 +499,11 @@ internal fun SubtitleSelectionOverlay(
             pendingStyleFocusKey = null
         }
 
-        Column(
-            modifier = if (cinema) Modifier.align(Alignment.BottomEnd).cinemaPickerPanel() else Modifier,
-            verticalArrangement = Arrangement.Bottom
-        ) {
+        Column(verticalArrangement = Arrangement.Bottom) {
             Text(
                 text = stringResource(R.string.subtitle_dialog_title),
-                style = if (cinema) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineMedium,
-                color = if (cinema) CinemaTokens.TextSecondary else Color.White,
+                style = MaterialTheme.typography.headlineMedium,
+                color = Color.White,
                 modifier = Modifier.padding(bottom = NuvioTheme.spacing.md)
             )
 
@@ -1218,10 +1209,7 @@ private fun SubtitleLanguageCard(
     onMoveRight: (() -> Unit)?,
     onFocused: () -> Unit
 ) {
-    val cinema = LocalCinemaStyle.current
-    var cardFocused by remember { mutableStateOf(false) }
-    val onLight = if (cinema) cardFocused else isSelected
-    val textColor = if (onLight) NuvioTheme.colors.OnSecondary else Color.White
+    val textColor = if (isSelected) NuvioTheme.colors.OnSecondary else Color.White
     val isRtl = isRtlLayout()
     val moveToOptionsKey = if (isRtl) android.view.KeyEvent.KEYCODE_DPAD_LEFT else android.view.KeyEvent.KEYCODE_DPAD_RIGHT
 
@@ -1253,7 +1241,6 @@ private fun SubtitleLanguageCard(
                 }
             }
             .onFocusChanged {
-                cardFocused = it.isFocused
                 if (it.isFocused) {
                     Log.d(
                         SubtitleFocusTag,
@@ -1262,9 +1249,9 @@ private fun SubtitleLanguageCard(
                     onFocused()
                 }
             },
-        colors = if (cinema) cinemaListCardColors() else overlayCardColors(selected = isSelected),
+        colors = overlayCardColors(selected = isSelected),
         shape = CardDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md)),
-        border = if (cinema) CardDefaults.border(focusedBorder = Border.None) else overlayCardBorder(),
+        border = overlayCardBorder(),
         scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
     ) {
         Row(
@@ -1282,17 +1269,9 @@ private fun SubtitleLanguageCard(
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false)
             )
-            if (cinema && isSelected) {
-                Icon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = null,
-                    tint = textColor,
-                    modifier = Modifier.padding(start = 6.dp).size(16.dp)
-                )
-            }
             if (item.count > 0) {
                 androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(6.dp))
-                CountBadge(count = item.count, selected = onLight)
+                CountBadge(count = item.count, selected = isSelected)
             }
         }
     }
@@ -1308,11 +1287,8 @@ private fun SubtitleOptionCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    val cinema = LocalCinemaStyle.current
-    var cardFocused by remember { mutableStateOf(false) }
-    val onLight = if (cinema) cardFocused else item.isSelected
-    val titleColor = if (onLight) NuvioTheme.colors.OnSecondary else Color.White
-    val metaColor = if (onLight) {
+    val titleColor = if (item.isSelected) NuvioTheme.colors.OnSecondary else Color.White
+    val metaColor = if (item.isSelected) {
         NuvioTheme.colors.OnSecondary.copy(alpha = 0.72f)
     } else {
         NuvioTheme.colors.TextTertiary
@@ -1361,7 +1337,6 @@ private fun SubtitleOptionCard(
                 }
             }
             .onFocusChanged {
-                cardFocused = it.isFocused
                 if (it.isFocused) {
                     Log.d(
                         SubtitleFocusTag,
@@ -1370,9 +1345,9 @@ private fun SubtitleOptionCard(
                     onFocused()
                 }
             },
-        colors = if (cinema) cinemaListCardColors() else overlayCardColors(selected = item.isSelected),
+        colors = overlayCardColors(selected = item.isSelected),
         shape = CardDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md)),
-        border = if (cinema) CardDefaults.border(focusedBorder = Border.None) else overlayCardBorder(),
+        border = overlayCardBorder(),
         scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
     ) {
         Row(
@@ -1392,10 +1367,10 @@ private fun SubtitleOptionCard(
                 ) {
                     SourceChip(
                         label = item.sourceLabel,
-                        selected = onLight,
+                        selected = item.isSelected,
                         modifier = Modifier.weight(1f, fill = false)
                     )
-                    item.addonSubtitle?.let { AutoSyncedChip(it.url, onLight) } // AutoSync hook
+                    item.addonSubtitle?.let { AutoSyncedChip(it.url, item.isSelected) } // AutoSync hook
                 }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1410,7 +1385,7 @@ private fun SubtitleOptionCard(
                         modifier = Modifier.weight(1f, fill = false)
                     )
                     item.formatBadge?.let { badge ->
-                        SubtitleFormatBadge(label = badge, selected = onLight)
+                        SubtitleFormatBadge(label = badge, selected = item.isSelected)
                     }
                 }
                 if (!item.meta.isNullOrBlank()) {
@@ -1425,9 +1400,9 @@ private fun SubtitleOptionCard(
             }
             if (item.isSelected) {
                 Icon(
-                    imageVector = Icons.Default.Check,
+                    imageVector = CinemaGlyphs.Tick,
                     contentDescription = null,
-                    tint = titleColor
+                    tint = NuvioTheme.colors.OnSecondary
                 )
             }
         }
@@ -1591,7 +1566,7 @@ internal fun StepperRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         StepperButton(
-            icon = Icons.Default.Remove,
+            icon = CinemaGlyphs.Minus,
             contentDescription = stringResource(R.string.cd_decrease),
             onClick = onDecrease,
             onMoveLeft = onMoveLeft,
@@ -1616,7 +1591,7 @@ internal fun StepperRow(
             )
         }
         StepperButton(
-            icon = Icons.Default.Add,
+            icon = CinemaGlyphs.Plus,
             contentDescription = stringResource(R.string.cd_increase),
             onClick = onIncrease,
             focusRequester = incrementFocusRequester,
@@ -1888,7 +1863,7 @@ private fun overlayCardBorder() = CardDefaults.border(
 
 /** Accessible name for a colour swatch: its own RGB value, as that is the only colour
  *  description available on this screen (there are no per-colour name resources). */
-private fun overlaySwatchColorLabel(color: Color): String {
+internal fun overlaySwatchColorLabel(color: Color): String {
     val rgb = color.toArgb() and 0xFFFFFF
     return "#" + rgb.toString(16).padStart(6, '0').uppercase()
 }
@@ -2033,18 +2008,18 @@ private fun preferredVisibleStartIndex(targetIndex: Int): Int {
     return (targetIndex - 1).coerceAtLeast(0)
 }
 
-private data class SubtitleLanguageRailItem(
+internal data class SubtitleLanguageRailItem(
     val key: String,
     val label: String,
     val count: Int
 )
 
-private enum class SubtitleOptionKind {
+internal enum class SubtitleOptionKind {
     INTERNAL,
     ADDON
 }
 
-private data class SubtitleOptionRailItem(
+internal data class SubtitleOptionRailItem(
     val id: String,
     val kind: SubtitleOptionKind,
     val title: String,
@@ -2056,7 +2031,7 @@ private data class SubtitleOptionRailItem(
     val addonSubtitle: Subtitle? = null
 )
 
-private fun buildSubtitleLanguageRailItems(
+internal fun buildSubtitleLanguageRailItems(
     internalTracks: List<TrackInfo>,
     addonSubtitles: List<Subtitle>,
     preferredLanguage: String,
@@ -2137,7 +2112,7 @@ private fun preferredOverlayLanguageOrder(
     ).distinct()
 }
 
-private fun buildSubtitleOptionRailItems(
+internal fun buildSubtitleOptionRailItems(
     selectedLanguageKey: String,
     internalTracks: List<TrackInfo>,
     addonSubtitles: List<Subtitle>,
@@ -2205,7 +2180,7 @@ private fun buildSubtitleOptionRailItems(
     return internalItems + streamProvidedItems + addonFetchedItems
 }
 
-private fun selectedSubtitleLanguageKey(
+internal fun selectedSubtitleLanguageKey(
     internalTracks: List<TrackInfo>,
     selectedInternalIndex: Int,
     selectedAddonSubtitle: Subtitle?
@@ -2223,7 +2198,7 @@ private fun selectedSubtitleLanguageKey(
     return SubtitleOffLanguageKey
 }
 
-private fun selectedSubtitleOptionId(
+internal fun selectedSubtitleOptionId(
     internalTracks: List<TrackInfo>,
     selectedInternalIndex: Int,
     selectedAddonSubtitle: Subtitle?

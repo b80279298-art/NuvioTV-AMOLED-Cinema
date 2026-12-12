@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.party
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,7 +48,7 @@ fun PartySettingsContent(
                     subtitle = stringResource(R.string.party_seats, party.members.size, party.maxMembers),
                     value = formatPartyCode(party.code),
                     onClick = onOpen,
-                    leadingIcon = Icons.Rounded.Groups,
+                    leadingIcon = CinemaGlyphs.People,
                     modifier = rowModifier,
                 )
             } else {
@@ -54,7 +56,7 @@ fun PartySettingsContent(
                     title = stringResource(R.string.party_join_title),
                     subtitle = stringResource(if (canUse) R.string.party_join_description else R.string.party_sign_in_required),
                     onClick = onOpen,
-                    leadingIcon = Icons.Rounded.Groups,
+                    leadingIcon = CinemaGlyphs.People,
                     modifier = rowModifier,
                 )
             }

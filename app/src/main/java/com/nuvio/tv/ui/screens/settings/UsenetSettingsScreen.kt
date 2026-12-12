@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,11 +41,11 @@ internal enum class UsenetSettingsSection(
     @param:StringRes val description: Int,
     val icon: ImageVector
 ) {
-    PROVIDERS(R.string.usenet_section_providers, R.string.usenet_section_none, Icons.Default.Dns),
-    INDEXERS(R.string.usenet_section_indexers, R.string.usenet_section_none, Icons.Default.Search),
-    SEARCH(R.string.usenet_section_search, R.string.usenet_section_search_desc, Icons.Default.FilterList),
-    PLAYBACK(R.string.usenet_section_playback, R.string.usenet_section_playback_desc, Icons.Default.Tune),
-    DIAGNOSTICS(R.string.usenet_section_diagnostics, R.string.usenet_section_diagnostics_desc, Icons.Default.Insights)
+    PROVIDERS(R.string.usenet_section_providers, R.string.usenet_section_none, CinemaGlyphs.Server),
+    INDEXERS(R.string.usenet_section_indexers, R.string.usenet_section_none, CinemaGlyphs.Search),
+    SEARCH(R.string.usenet_section_search, R.string.usenet_section_search_desc, CinemaGlyphs.Decrease),
+    PLAYBACK(R.string.usenet_section_playback, R.string.usenet_section_playback_desc, CinemaGlyphs.Sliders),
+    DIAGNOSTICS(R.string.usenet_section_diagnostics, R.string.usenet_section_diagnostics_desc, CinemaGlyphs.Chart)
 }
 
 @OptIn(androidx.tv.material3.ExperimentalTvMaterial3Api::class)
@@ -131,7 +133,7 @@ internal fun UsenetSettingsContent(
                     value = stringResource(if (open) R.string.layout_open else R.string.layout_closed),
                     onClick = { toggle(section) },
                     leadingIcon = section.icon,
-                    trailingIcon = if (open) Icons.Default.ExpandMore else Icons.AutoMirrored.Filled.KeyboardArrowRight
+                    trailingIcon = if (open) CinemaGlyphs.ChevronDown else CinemaGlyphs.ChevronRight
                 )
             }
             if (UsenetSettingsSection.DIAGNOSTICS in expanded) {

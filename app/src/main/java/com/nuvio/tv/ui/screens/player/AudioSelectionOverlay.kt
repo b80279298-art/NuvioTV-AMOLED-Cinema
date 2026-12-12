@@ -2,8 +2,8 @@
 
 package com.nuvio.tv.ui.screens.player
 
-import com.nuvio.tv.ui.theme.CinemaTokens
-import com.nuvio.tv.ui.theme.LocalCinemaStyle
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.compose.foundation.BorderStroke
@@ -170,31 +170,24 @@ internal fun AudioSelectionOverlay(
         pendingControlFocusTarget = null
     }
 
-    val cinema = LocalCinemaStyle.current
     PlayerOverlayScaffold(
-        asPanel = cinema,
         visible = visible,
         onDismiss = onDismiss,
         modifier = modifier,
         captureKeys = false,
-        contentPadding = if (cinema) {
-            PaddingValues(horizontal = CinemaTokens.SideMargin, vertical = 28.dp)
-        } else {
-            PaddingValues(start = 44.dp, end = 44.dp, top = 28.dp, bottom = 64.dp)
-        }
+        contentPadding = PaddingValues(start = 44.dp, end = 44.dp, top = 28.dp, bottom = 64.dp)
     ) {
         Column(
-            modifier = if (cinema) {
-                Modifier.align(Alignment.BottomEnd).cinemaPickerPanel().width(724.dp)
-            } else {
-                Modifier.width(724.dp).align(Alignment.BottomStart).fillMaxHeight()
-            },
+            modifier = Modifier
+                .width(724.dp)
+                .align(Alignment.BottomStart)
+                .fillMaxHeight(),
             verticalArrangement = Arrangement.Bottom
         ) {
             Text(
                 text = stringResource(R.string.audio_dialog_title),
-                style = if (cinema) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineMedium,
-                color = if (cinema) CinemaTokens.TextSecondary else Color.White,
+                style = MaterialTheme.typography.headlineMedium,
+                color = Color.White,
                 modifier = Modifier.padding(bottom = NuvioTheme.spacing.sm)
             )
 
@@ -315,8 +308,6 @@ private fun AudioTrackCard(
     rightFocusRequester: FocusRequester,
     focusRequester: FocusRequester?
 ) {
-    val cinema = LocalCinemaStyle.current
-    var cardFocused by remember { mutableStateOf(false) }
     val metadata = listOfNotNull(
         track.codec,
         track.channelCount?.let { "$it ch" },
@@ -333,11 +324,8 @@ private fun AudioTrackCard(
             }
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .focusProperties { end = rightFocusRequester }
-            .onFocusChanged {
-                cardFocused = it.isFocused
-                if (it.isFocused) onFocused()
-            },
-        colors = if (cinema) cinemaListCardColors() else CardDefaults.colors(
+            .onFocusChanged { if (it.isFocused) onFocused() },
+        colors = CardDefaults.colors(
             containerColor = if (isSelected) NuvioTheme.colors.Secondary else Color.Transparent,
             focusedContainerColor = if (isSelected) NuvioTheme.colors.Secondary else Color.Transparent
         ),
@@ -348,20 +336,19 @@ private fun AudioTrackCard(
                 shape = RoundedCornerShape(NuvioTheme.radii.md)
             ),
             focusedBorder = Border(
-                border = if (cinema) BorderStroke(0.dp, Color.Transparent) else NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
                 shape = RoundedCornerShape(NuvioTheme.radii.md)
             )
         ),
         scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
     ) {
-        val onLight = if (cinema) cardFocused else isSelected
-        val primaryTextColor = if (onLight) NuvioTheme.colors.OnSecondary else Color.White
-        val secondaryTextColor = if (onLight) {
+        val primaryTextColor = if (isSelected) NuvioTheme.colors.OnSecondary else Color.White
+        val secondaryTextColor = if (isSelected) {
             NuvioTheme.colors.OnSecondary.copy(alpha = 0.82f)
         } else {
             Color.White.copy(alpha = 0.72f)
         }
-        val metadataTextColor = if (onLight) {
+        val metadataTextColor = if (isSelected) {
             NuvioTheme.colors.OnSecondary.copy(alpha = 0.72f)
         } else {
             NuvioTheme.colors.TextTertiary
@@ -401,9 +388,9 @@ private fun AudioTrackCard(
 
             if (isSelected) {
                 Icon(
-                    imageVector = Icons.Default.Check,
+                    imageVector = CinemaGlyphs.Tick,
                     contentDescription = null,
-                    tint = primaryTextColor
+                    tint = NuvioTheme.colors.OnSecondary
                 )
             }
         }
@@ -771,7 +758,7 @@ private fun AdjustmentSection(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             StepCard(
-                icon = Icons.Default.Remove,
+                icon = CinemaGlyphs.Minus,
                 contentDescription = stringResource(R.string.cd_decrease),
                 enabled = canDecrease,
                 focusRequester = minusFocusRequester,
@@ -783,7 +770,7 @@ private fun AdjustmentSection(
                 onHoldTick = onDecreaseHold
             )
             StepCard(
-                icon = Icons.Default.Add,
+                icon = CinemaGlyphs.Plus,
                 contentDescription = stringResource(R.string.cd_increase),
                 enabled = canIncrease,
                 focusRequester = plusFocusRequester,
@@ -896,7 +883,7 @@ private fun StepCard(
 }
 
 @Composable
-private fun nightModeLevelLabel(mode: NightMode): String = when (mode) {
+internal fun nightModeLevelLabel(mode: NightMode): String = when (mode) {
     NightMode.OFF -> stringResource(R.string.audio_night_mode_off)
     NightMode.LIGHT -> stringResource(R.string.audio_night_mode_light)
     NightMode.MEDIUM -> stringResource(R.string.audio_night_mode_medium)
@@ -913,7 +900,7 @@ private enum class AudioControlFocusTarget {
     Persist
 }
 
-private fun formatAudioDelay(delayMs: Int): String {
+internal fun formatAudioDelay(delayMs: Int): String {
     return if (delayMs == 0) {
         String.format(Locale.US, "%.3fs", 0f)
     } else {

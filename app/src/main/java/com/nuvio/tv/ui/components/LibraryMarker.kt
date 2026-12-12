@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.components
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,7 +37,7 @@ fun LibraryMarker(
     val iconPadding = ((size - iconSize) / 2f).coerceAtLeast(0.dp)
 
     Icon(
-        imageVector = Icons.Default.Bookmark,
+        imageVector = CinemaGlyphs.Bookmark,
         tint = palette.onSecondary,
         contentDescription = stringResource(R.string.cd_in_library),
         modifier = modifier

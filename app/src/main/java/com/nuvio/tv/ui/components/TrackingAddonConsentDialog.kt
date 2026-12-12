@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.components
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -134,7 +135,7 @@ fun TrackingAddonConsentDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                imageVector = if (accepted) Icons.Filled.CheckBox else Icons.Filled.CheckBoxOutlineBlank,
+                                imageVector = if (accepted) CinemaGlyphs.BoxTick else CinemaGlyphs.BoxEmpty,
                                 contentDescription = null,
                                 modifier = Modifier.size(24.dp),
                                 tint = if (accepted) NuvioTheme.colors.Secondary else NuvioTheme.colors.TextSecondary

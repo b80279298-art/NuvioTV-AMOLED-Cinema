@@ -5,6 +5,8 @@
 
 package com.nuvio.tv.ui.screens.player
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.theme.CinemaTokens
 import com.nuvio.tv.ui.theme.LocalCinemaStyle
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -260,6 +262,8 @@ fun PlayerScreen(
     val postPlayRecommendationPlayerWindowFocusRequester = remember { FocusRequester() }
     var skipButtonActuallyVisible by remember { mutableStateOf(false) }
     var restoreStreamInfoFocus by remember { mutableStateOf(false) }
+    val cinemaStyle = LocalCinemaStyle.current
+    val trackMenuWasOpen = remember { booleanArrayOf(false) }
     var focusPlayAfterMoreBack by remember { mutableStateOf(false) }
     var hideControlsAfterStreamInfo by remember { mutableStateOf(false) }
     val nextEpisodeFocusRequester = remember { FocusRequester() }
@@ -386,13 +390,14 @@ fun PlayerScreen(
                 viewModel.hideControls()
             } else if (uiState.showControls) {
                 restoreStreamInfoFocus = true
-                viewModel.onEvent(PlayerEvent.OnShowMoreDialog)
+                if (!cinemaStyle) viewModel.onEvent(PlayerEvent.OnShowMoreDialog)
             }
             hideControlsAfterStreamInfo = false
         } else if (uiState.showPauseOverlay) {
             viewModel.onEvent(PlayerEvent.OnDismissPauseOverlay)
         } else if (uiState.showMoreDialog) {
-            focusPlayAfterMoreBack = true
+            // The Cinema controls put focus back on the button the menu came from.
+            focusPlayAfterMoreBack = !cinemaStyle
             viewModel.onEvent(PlayerEvent.OnDismissMoreDialog)
         } else if (uiState.showSubtitleTimingDialog) {
             viewModel.onEvent(PlayerEvent.OnDismissSubtitleTimingDialog)
@@ -597,9 +602,14 @@ fun PlayerScreen(
         shouldConfirmNextEpisodeOnEnd,
         postPlayRecommendationState.isVisible,
     ) {
+        val trackMenuOpen = uiState.showAudioOverlay || uiState.showSubtitleOverlay
+        val leavingTrackMenu = cinemaStyle && trackMenuWasOpen[0] && !trackMenuOpen
+        trackMenuWasOpen[0] = trackMenuOpen
         if (shouldConfirmNextEpisodeOnEnd || postPlayRecommendationState.isVisible) return@LaunchedEffect
         if (uiState.error != null) return@LaunchedEffect
         if (uiState.showPartyPanel) return@LaunchedEffect
+        // The menu's own button takes focus back.
+        if (leavingTrackMenu && uiState.showControls) return@LaunchedEffect
         if (uiState.showControls && !uiState.showEpisodesPanel && !uiState.showSourcesPanel && !uiState.showChaptersPanel &&
             !uiState.showAudioOverlay && !uiState.showSubtitleOverlay &&
             !uiState.showSubtitleStylePanel && !uiState.showSubtitleDelayOverlay &&
@@ -1112,8 +1122,9 @@ fun PlayerScreen(
             !uiState.showEpisodesPanel &&
             !uiState.showSourcesPanel && !uiState.showChaptersPanel &&
             !uiState.showPartyPanel &&
-            !uiState.showAudioOverlay &&
-            !uiState.showSubtitleOverlay &&
+            // Cinema menus open above their button, with the controls still there.
+            (cinemaStyle || !uiState.showAudioOverlay) &&
+            (cinemaStyle || !uiState.showSubtitleOverlay) &&
             !(uiState.showSpeedDialog || uiState.showDiscTitlesDialog) &&
             !postPlayRecommendationState.isVisible &&
             uiState.postPlayMode !is PostPlayMode.StillWatching
@@ -1517,7 +1528,6 @@ fun PlayerScreen(
             )
         }
 
-        val cinemaStyle = LocalCinemaStyle.current
         // Skip sits on the right, and steps aside to the left while the next-episode card is there.
         val skipOnRight = cinemaStyle && uiState.postPlayMode !is PostPlayMode.AutoPlay
         val skipButtonBottomPadding by animateDpAsState(
@@ -1535,7 +1545,10 @@ fun PlayerScreen(
             subtitleOverlayVisible = uiState.showSubtitleOverlay,
         )
         SkipIntroButton(
-            interval = if (uiState.showPauseOverlay || uiState.showLoadingOverlay || postPlayRecommendationState.isVisible) {
+            interval = if (uiState.showPauseOverlay || uiState.showLoadingOverlay || postPlayRecommendationState.isVisible ||
+                // Cinema menus open where the pill is.
+                cinemaStyle && (uiState.showMoreDialog || uiState.showAudioOverlay || uiState.showSubtitleOverlay)
+            ) {
                 null
             } else {
                 uiState.activeSkipInterval
@@ -1885,11 +1898,15 @@ fun PlayerScreen(
                 .reportSubtitleClearance(subtitleClearanceGapPx) { seekClearancePx = it }
                 .then(playerControlsDim)
         ) {
-            SeekOverlayHost(
-                viewModel = viewModel,
-                chapters = uiState.chapters,
-                showChapterTitle = uiState.showChapterTitle
-            )
+            if (cinemaStyle) {
+                CinemaSeekTimeline(viewModel, uiState.chapters, uiState.showChapterTitle)
+            } else {
+                SeekOverlayHost(
+                    viewModel = viewModel,
+                    chapters = uiState.chapters,
+                    showChapterTitle = uiState.showChapterTitle
+                )
+            }
         }
 
         // Chapters side panel (slides in from right, over a scrim)
@@ -2135,64 +2152,73 @@ fun PlayerScreen(
         }
 
         // Audio track dialog
-        AudioSelectionOverlay(
-            visible = uiState.showAudioOverlay,
-            tracks = uiState.serverAudioTracks.ifEmpty { uiState.audioTracks },
-            selectedIndex = uiState.serverAudioTracks.firstOrNull { it.isSelected }?.index ?: uiState.selectedAudioTrackIndex,
-            audioDelayMs = uiState.audioDelayMs,
-            audioAmplificationDb = uiState.audioAmplificationDb,
-            isAmplificationAvailable = uiState.isAudioAmplificationAvailable,
-            persistAmplification = uiState.persistAudioAmplification,
-            centerMixLevelDb = uiState.centerMixLevelDb,
-            isCenterMixAvailable = uiState.isCenterMixAvailable,
-            nightMode = uiState.nightMode,
-            isNightModeAvailable = uiState.isNightModeAvailable,
-            onTrackSelected = { viewModel.onEvent(PlayerEvent.OnSelectAudioTrack(it)) },
-            onAudioDelayChange = { viewModel.onEvent(PlayerEvent.OnSetAudioDelayMs(it)) },
-            onAmplificationChange = { viewModel.onEvent(PlayerEvent.OnSetAudioAmplificationDb(it)) },
-            onPersistAmplificationChange = {
-                viewModel.onEvent(PlayerEvent.OnSetPersistAudioAmplification(it))
-            },
-            onCenterMixLevelChange = {
-                viewModel.onEvent(PlayerEvent.OnSetCenterMixLevelDb(it))
-            },
-            onNightModeChange = { viewModel.onEvent(PlayerEvent.OnSetNightMode(it)) },
-            onDismiss = { viewModel.onEvent(PlayerEvent.OnDismissTransientOverlay) },
-            modifier = Modifier
+        if (cinemaStyle) {
+            val menuPlacement = Modifier
                 .fillMaxSize()
                 .zIndex(2.6f)
                 .then(playerControlsDim)
-        )
+            CinemaAudioMenu(uiState, { viewModel.onEvent(it) }, menuPlacement)
+            CinemaSubtitleMenu(uiState, { viewModel.onEvent(it) }, menuPlacement)
+        } else {
+            AudioSelectionOverlay(
+                visible = uiState.showAudioOverlay,
+                tracks = uiState.serverAudioTracks.ifEmpty { uiState.audioTracks },
+                selectedIndex = uiState.serverAudioTracks.firstOrNull { it.isSelected }?.index ?: uiState.selectedAudioTrackIndex,
+                audioDelayMs = uiState.audioDelayMs,
+                audioAmplificationDb = uiState.audioAmplificationDb,
+                isAmplificationAvailable = uiState.isAudioAmplificationAvailable,
+                persistAmplification = uiState.persistAudioAmplification,
+                centerMixLevelDb = uiState.centerMixLevelDb,
+                isCenterMixAvailable = uiState.isCenterMixAvailable,
+                nightMode = uiState.nightMode,
+                isNightModeAvailable = uiState.isNightModeAvailable,
+                onTrackSelected = { viewModel.onEvent(PlayerEvent.OnSelectAudioTrack(it)) },
+                onAudioDelayChange = { viewModel.onEvent(PlayerEvent.OnSetAudioDelayMs(it)) },
+                onAmplificationChange = { viewModel.onEvent(PlayerEvent.OnSetAudioAmplificationDb(it)) },
+                onPersistAmplificationChange = {
+                    viewModel.onEvent(PlayerEvent.OnSetPersistAudioAmplification(it))
+                },
+                onCenterMixLevelChange = {
+                    viewModel.onEvent(PlayerEvent.OnSetCenterMixLevelDb(it))
+                },
+                onNightModeChange = { viewModel.onEvent(PlayerEvent.OnSetNightMode(it)) },
+                onDismiss = { viewModel.onEvent(PlayerEvent.OnDismissTransientOverlay) },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(2.6f)
+                    .then(playerControlsDim)
+            )
 
-        SubtitleSelectionOverlay(
-            visible = uiState.showSubtitleOverlay,
-            internalTracks = uiState.serverSubtitleTracks.ifEmpty { uiState.subtitleTracks },
-            selectedInternalIndex = if (uiState.serverSubtitleTracks.isEmpty()) {
-                uiState.selectedSubtitleTrackIndex
-            } else {
-                uiState.serverSubtitleTracks.firstOrNull { it.isSelected }?.index ?: -1
-            },
-            addonSubtitles = uiState.addonSubtitles,
-            selectedAddonSubtitle = uiState.selectedAddonSubtitle,
-            subtitleStyle = uiState.editableSubtitleStyle,
-            isEditingHdrStyle = uiState.isEditingHdrSubtitleStyle,
-            subtitleDelayMs = uiState.subtitleDelayMs,
-            installedSubtitleAddonOrder = uiState.installedSubtitleAddonOrder,
-            isLoadingAddons = uiState.isLoadingAddonSubtitles,
-            useLibass = uiState.useLibass,
-            isUsingMpv = uiState.internalPlayerEngine == InternalPlayerEngine.MVP_PLAYER,
-            onInternalTrackSelected = { viewModel.onEvent(PlayerEvent.OnSelectSubtitleTrack(it)) },
-            onAddonSubtitleSelected = { viewModel.onEvent(PlayerEvent.OnSelectAddonSubtitle(it)) },
-            onDisableSubtitles = { viewModel.onEvent(PlayerEvent.OnDisableSubtitles) },
-            isSyncPanelOpen = uiState.subtitleSyncPanel != null,
-            onOpenSyncPanel = { viewModel.onEvent(PlayerEvent.OnOpenSubtitleSyncPanel) },
-            onEvent = { viewModel.onEvent(it) },
-            onDismiss = { viewModel.onEvent(PlayerEvent.OnDismissTransientOverlay) },
-            modifier = Modifier
-                .fillMaxSize()
-                .zIndex(2.6f)
-                .then(playerControlsDim)
-        )
+            SubtitleSelectionOverlay(
+                visible = uiState.showSubtitleOverlay,
+                internalTracks = uiState.serverSubtitleTracks.ifEmpty { uiState.subtitleTracks },
+                selectedInternalIndex = if (uiState.serverSubtitleTracks.isEmpty()) {
+                    uiState.selectedSubtitleTrackIndex
+                } else {
+                    uiState.serverSubtitleTracks.firstOrNull { it.isSelected }?.index ?: -1
+                },
+                addonSubtitles = uiState.addonSubtitles,
+                selectedAddonSubtitle = uiState.selectedAddonSubtitle,
+                subtitleStyle = uiState.editableSubtitleStyle,
+                isEditingHdrStyle = uiState.isEditingHdrSubtitleStyle,
+                subtitleDelayMs = uiState.subtitleDelayMs,
+                installedSubtitleAddonOrder = uiState.installedSubtitleAddonOrder,
+                isLoadingAddons = uiState.isLoadingAddonSubtitles,
+                useLibass = uiState.useLibass,
+                isUsingMpv = uiState.internalPlayerEngine == InternalPlayerEngine.MVP_PLAYER,
+                onInternalTrackSelected = { viewModel.onEvent(PlayerEvent.OnSelectSubtitleTrack(it)) },
+                onAddonSubtitleSelected = { viewModel.onEvent(PlayerEvent.OnSelectAddonSubtitle(it)) },
+                onDisableSubtitles = { viewModel.onEvent(PlayerEvent.OnDisableSubtitles) },
+                isSyncPanelOpen = uiState.subtitleSyncPanel != null,
+                onOpenSyncPanel = { viewModel.onEvent(PlayerEvent.OnOpenSubtitleSyncPanel) },
+                onEvent = { viewModel.onEvent(it) },
+                onDismiss = { viewModel.onEvent(PlayerEvent.OnDismissTransientOverlay) },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(2.6f)
+                    .then(playerControlsDim)
+            )
+        }
 
         var lastSubtitleSyncPanel by remember { mutableStateOf<SubtitleSyncPanelState?>(null) }
         uiState.subtitleSyncPanel?.let { lastSubtitleSyncPanel = it }
@@ -2934,9 +2960,10 @@ private fun PlayerControlsOverlay(
         progressBarFocusRequester
     }
 
+    val cinema = LocalCinemaStyle.current
     Box(modifier = Modifier.fillMaxSize()) {
         // Top gradient
-        Box(
+        if (!cinema) Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(150.dp)
@@ -2955,13 +2982,13 @@ private fun PlayerControlsOverlay(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(200.dp)
+                .height(if (cinema) 243.dp else 200.dp)
                 .align(Alignment.BottomCenter)
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
                             Color.Transparent,
-                            Color.Black.copy(alpha = 0.8f)
+                            Color.Black.copy(alpha = if (cinema) 0.75f else 0.8f)
                         )
                     )
                 )
@@ -2977,40 +3004,46 @@ private fun PlayerControlsOverlay(
                     controlsClearancePx = (rootHeight - top - clearanceOffsetPx).coerceAtLeast(0f)
                 }
             }
-        if (LocalCinemaStyle.current) {
+        if (cinema) {
+            val actions = CinemaPlayerActions(
+                playPause = onPlayPause,
+                playNext = onPlayNextEpisode,
+                seekTo = onSeekTo,
+                subtitles = onShowSubtitleDialog,
+                toggleSubtitles = onToggleSubtitles,
+                audio = onShowAudioDialog,
+                more = onToggleMoreActions,
+                setSpeed = { viewModel.onEvent(PlayerEvent.OnSetPlaybackSpeed(it)) },
+                aspect = onToggleAspectRatio,
+                switchEngine = { showEngineSwitchConfirm = true },
+                external = onOpenInExternalPlayer,
+                streamInfo = onShowStreamInfo,
+                report = onReportPlaybackIssue,
+                chapters = onShowChaptersPanel,
+                episodes = onShowEpisodesPanel,
+                sources = onShowSourcesPanel,
+                discTitles = onShowDiscTitles,
+                party = onShowPartyPanel,
+                resetHideTimer = onResetHideTimer,
+                hide = onHideControls
+            )
             CinemaPlayerControls(
                 uiState = uiState,
                 badges = playerBadges,
                 viewModel = viewModel,
-                actions = CinemaPlayerActions(
-                    playPause = onPlayPause,
-                    playNext = onPlayNextEpisode,
-                    startOver = { onSeekTo(0L) },
-                    subtitles = onShowSubtitleDialog,
-                    toggleSubtitles = onToggleSubtitles,
-                    audio = onShowAudioDialog,
-                    more = onToggleMoreActions,
-                    speed = onShowSpeedDialog,
-                    aspect = onToggleAspectRatio,
-                    switchEngine = { showEngineSwitchConfirm = true },
-                    external = onOpenInExternalPlayer,
-                    streamInfo = onShowStreamInfo,
-                    report = onReportPlaybackIssue,
-                    chapters = onShowChaptersPanel,
-                    episodes = onShowEpisodesPanel,
-                    sources = onShowSourcesPanel,
-                    discTitles = onShowDiscTitles,
-                    party = onShowPartyPanel,
-                    resetHideTimer = onResetHideTimer,
-                    hide = onHideControls
-                ),
-                partyActive = partyActive,
-                reportCodeVisible = reportCodeVisible,
+                actions = actions,
                 scrubberFocus = progressBarFocusRequester,
                 playPauseFocus = playPauseFocusRequester,
-                streamInfoFocus = streamInfoFocusRequester,
                 pillFocus = progressBarUpFocusRequester,
                 modifier = controlsPlacement
+            )
+            CinemaMoreMenu(
+                uiState = uiState,
+                isLive = isLivePlayback,
+                actions = actions,
+                partyActive = partyActive,
+                reportCodeVisible = reportCodeVisible,
+                modifier = Modifier.align(Alignment.BottomEnd)
             )
         } else Column(
             modifier = controlsPlacement
@@ -3144,7 +3177,7 @@ private fun PlayerControlsOverlay(
 
                     val canPause = uiState.isPlaying || uiState.isExoBufferingWithPlayIntent
                     ControlButton(
-                        icon = if (canPause) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        icon = if (canPause) CinemaGlyphs.Pause else CinemaGlyphs.Play,
                         iconPainter = if (canPause) customPausePainter else customPlayPainter,
                         contentDescription = if (canPause) stringResource(R.string.cd_pause) else stringResource(R.string.cd_play),
                         onClick = onPlayPause,
@@ -3156,7 +3189,7 @@ private fun PlayerControlsOverlay(
 
                     if (showNextEpisodeButton) {
                         ControlButton(
-                            icon = Icons.Default.SkipNext,
+                            icon = CinemaGlyphs.SkipNext,
                             contentDescription = stringResource(R.string.next_episode_label),
                             onClick = onPlayNextEpisode,
                             upFocusRequester = progressUpTarget,
@@ -3167,7 +3200,7 @@ private fun PlayerControlsOverlay(
 
                     if (hasSubtitleControl) {
                         ControlButton(
-                            icon = Icons.Default.ClosedCaption,
+                            icon = CinemaGlyphs.Captions,
                             iconPainter = customSubtitlePainter,
                             contentDescription = stringResource(R.string.cd_subtitles),
                             onClick = onShowSubtitleDialog,
@@ -3180,7 +3213,7 @@ private fun PlayerControlsOverlay(
 
                     if (hasAudioControl) {
                         ControlButton(
-                            icon = Icons.AutoMirrored.Filled.VolumeUp,
+                            icon = CinemaGlyphs.Volume,
                             iconPainter = customAudioPainter,
                             contentDescription = stringResource(R.string.cd_audio_tracks),
                             onClick = onShowAudioDialog,
@@ -3192,7 +3225,7 @@ private fun PlayerControlsOverlay(
 
                     if (uiState.chapters.isNotEmpty() && !isLivePlayback) {
                         ControlButton(
-                            icon = Icons.AutoMirrored.Filled.Toc,
+                            icon = CinemaGlyphs.Bullets,
                             contentDescription = stringResource(R.string.player_chapters),
                             onClick = onShowChaptersPanel,
                             upFocusRequester = progressUpTarget,
@@ -3202,7 +3235,7 @@ private fun PlayerControlsOverlay(
                     }
 
                     ControlButton(
-                        icon = Icons.Default.SwapHoriz,
+                        icon = CinemaGlyphs.Swap,
                         iconPainter = customSourcePainter,
                         contentDescription = stringResource(R.string.cd_sources),
                         onClick = onShowSourcesPanel,
@@ -3214,7 +3247,7 @@ private fun PlayerControlsOverlay(
                     // In the main row: a disc's extras are easy to miss behind the more-actions button.
                     if (uiState.discTitles.size > 1 && uiState.internalPlayerEngine != InternalPlayerEngine.MVP_PLAYER) {
                         ControlButton(
-                            icon = Icons.Default.Album,
+                            icon = CinemaGlyphs.Disc,
                             contentDescription = stringResource(R.string.player_disc_titles),
                             onClick = onShowDiscTitles,
                             upFocusRequester = progressUpTarget,
@@ -3225,7 +3258,7 @@ private fun PlayerControlsOverlay(
 
                     if (hasEpisodeContext) {
                         ControlButton(
-                            icon = Icons.AutoMirrored.Filled.List,
+                            icon = CinemaGlyphs.Bullets,
                             iconPainter = customEpisodesPainter,
                             contentDescription = stringResource(R.string.cd_episodes),
                             onClick = onShowEpisodesPanel,
@@ -3237,7 +3270,7 @@ private fun PlayerControlsOverlay(
 
                     if (onShowPartyPanel != null) {
                         ControlButton(
-                            icon = Icons.Rounded.Groups,
+                            icon = CinemaGlyphs.People,
                             contentDescription = stringResource(R.string.party_title),
                             onClick = onShowPartyPanel,
                             upFocusRequester = progressUpTarget,
@@ -3264,7 +3297,7 @@ private fun PlayerControlsOverlay(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             ControlButton(
-                                icon = Icons.Default.Speed,
+                                icon = CinemaGlyphs.Gauge,
                                 contentDescription = stringResource(R.string.cd_playback_speed),
                                 onClick = {
                                     onShowSpeedDialog()
@@ -3274,7 +3307,7 @@ private fun PlayerControlsOverlay(
                                 onFocused = onResetHideTimer
                             )
                             ControlButton(
-                                icon = Icons.Default.AspectRatio,
+                                icon = CinemaGlyphs.Aspect,
                                 iconPainter = customAspectPainter,
                                 contentDescription = stringResource(R.string.cd_aspect_ratio),
                                 onClick = {
@@ -3285,7 +3318,7 @@ private fun PlayerControlsOverlay(
                                 onFocused = onResetHideTimer
                             )
                             ControlButton(
-                                icon = Icons.Default.SwapHoriz,
+                                icon = CinemaGlyphs.Swap,
                                 contentDescription = stringResource(R.string.cd_switch_player_engine),
                                 onClick = { showEngineSwitchConfirm = true },
                                 upFocusRequester = progressUpTarget,
@@ -3294,7 +3327,7 @@ private fun PlayerControlsOverlay(
                             )
                             onOpenInExternalPlayer?.let { openInExternalPlayer ->
                                 ControlButton(
-                                    icon = Icons.AutoMirrored.Filled.OpenInNew,
+                                    icon = CinemaGlyphs.OpenOut,
                                     contentDescription = stringResource(R.string.cd_open_external_player),
                                     onClick = openInExternalPlayer,
                                     upFocusRequester = progressUpTarget,
@@ -3303,7 +3336,7 @@ private fun PlayerControlsOverlay(
                                 )
                             }
                             ControlButton(
-                                icon = Icons.Default.Info,
+                                icon = CinemaGlyphs.Info,
                                 contentDescription = stringResource(R.string.cd_stream_info),
                                 onClick = {
                                     onShowStreamInfo()
@@ -3330,9 +3363,9 @@ private fun PlayerControlsOverlay(
 
                     ControlButton(
                         icon = if (uiState.showMoreDialog) {
-                            Icons.AutoMirrored.Filled.KeyboardArrowLeft
+                            CinemaGlyphs.ChevronLeft
                         } else {
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight
+                            CinemaGlyphs.ChevronRight
                         },
                         contentDescription = if (uiState.showMoreDialog) stringResource(R.string.cd_close_more_actions) else stringResource(R.string.cd_more_actions),
                         onClick = onToggleMoreActions,
@@ -3436,7 +3469,7 @@ internal fun ReportControlButton(
 ) {
     Box(contentAlignment = Alignment.Center) {
         ControlButton(
-            icon = Icons.Default.BugReport,
+            icon = CinemaGlyphs.Bug,
             contentDescription = stringResource(R.string.player_report_issue),
             onClick = onClick,
             enabled = enabled,
@@ -3791,11 +3824,10 @@ private fun SeekOverlay(
         modifier = Modifier
             .fillMaxWidth()
             .padding(
-                horizontal = if (LocalCinemaStyle.current) CinemaTokens.SideMargin else NuvioTheme.spacing.xxl,
+                horizontal = NuvioTheme.spacing.xxl,
                 vertical = NuvioTheme.spacing.xl
             )
     ) {
-        val cinema = LocalCinemaStyle.current
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             if (showChapterTitle) {
                 ChapterTitle(chapters = chapters, positionMs = currentPosition)
@@ -3813,22 +3845,14 @@ private fun SeekOverlay(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = if (cinema) Arrangement.SpaceBetween else Arrangement.End,
+                horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (cinema) {
-                    Text(text = formatTime(currentPosition), style = timeStyle())
-                    Text(
-                        text = "-" + formatTime((duration - currentPosition).coerceAtLeast(0L)),
-                        style = timeStyle()
-                    )
-                } else {
-                    Text(
-                        text = "${formatTime(currentPosition)} / ${formatTime(duration)}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.9f)
-                    )
-                }
+                Text(
+                    text = "${formatTime(currentPosition)} / ${formatTime(duration)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.9f)
+                )
             }
         }
     }
@@ -4031,7 +4055,7 @@ private fun PlayerEngineSwitchIndicator(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                imageVector = Icons.Default.SwapHoriz,
+                imageVector = CinemaGlyphs.Swap,
                 contentDescription = null,
                 tint = Color.White,
                 modifier = Modifier.size(22.dp)
@@ -4691,7 +4715,7 @@ private fun DiscTitleItem(
 
             if (isSelected) {
                 Icon(
-                    imageVector = Icons.Default.Check,
+                    imageVector = CinemaGlyphs.Tick,
                     contentDescription = null,
                     tint = NuvioTheme.colors.Primary,
                     modifier = Modifier.size(20.dp)
@@ -4806,7 +4830,7 @@ private fun SpeedItem(
 
             if (isSelected) {
                 Icon(
-                    imageVector = Icons.Default.Check,
+                    imageVector = CinemaGlyphs.Tick,
                     contentDescription = stringResource(R.string.cd_selected),
                     tint = NuvioTheme.colors.Secondary,
                     modifier = Modifier.size(NuvioTheme.spacing.xl)
@@ -4864,7 +4888,7 @@ private fun partyNoticeText(notice: PartyNotice): String = when (notice.action) 
     PartyAction.Speed -> stringResource(R.string.party_action_speed, notice.name, formatSpeedLabel(notice.rate))
 }
 
-private fun formatSpeedLabel(rate: Float): String =
+internal fun formatSpeedLabel(rate: Float): String =
     if (rate % 1f == 0f) "${rate.toInt()}x" else "${rate}x"
 
 internal fun formatTime(millis: Long): String {

@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import android.content.Intent
@@ -149,7 +151,7 @@ fun AboutSettingsContent(
                             SettingsActionRow(
                                 title = stringResource(R.string.about_privacy_policy),
                                 subtitle = stringResource(R.string.about_privacy_policy_subtitle),
-                                trailingIcon = Icons.AutoMirrored.Filled.OpenInNew,
+                                trailingIcon = CinemaGlyphs.OpenOut,
                                 modifier = if (!AppFeaturePolicy.inAppUpdatesEnabled) {
                                     firstRowModifier.then(
                                         if (initialFocusRequester != null) Modifier.focusRequester(initialFocusRequester)
@@ -171,7 +173,7 @@ fun AboutSettingsContent(
                                 SettingsActionRow(
                                     title = stringResource(R.string.support_nuvio_name),
                                     subtitle = stringResource(R.string.about_supporters_contributors_subtitle),
-                                    trailingIcon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    trailingIcon = CinemaGlyphs.ChevronRight,
                                     onClick = onNavigateToSupportersContributors
                                 )
                             }
@@ -179,7 +181,7 @@ fun AboutSettingsContent(
                             SettingsActionRow(
                                 title = stringResource(R.string.about_licenses_attributions),
                                 subtitle = stringResource(R.string.about_licenses_attributions_subtitle),
-                                trailingIcon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                trailingIcon = CinemaGlyphs.ChevronRight,
                                 onClick = onNavigateToLicensesAttributions
                             )
                         }

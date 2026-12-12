@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
@@ -178,7 +180,7 @@ private fun ColumnScope.PlexUsersStep(state: PlexSignInState, onPick: (PlexHomeU
             subtitle = user.tags().takeIf { it.isNotEmpty() },
             onClick = { onPick(user) },
             enabled = !state.busy,
-            leadingIcon = Icons.Default.Person,
+            leadingIcon = CinemaGlyphs.Person,
             modifier = modifier
         )
     }

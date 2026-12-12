@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.collection
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.compose.foundation.BorderStroke
@@ -204,13 +206,13 @@ fun CatalogPickerContent(
                         }
                         if (isAdded) {
                             Icon(
-                                imageVector = Icons.Default.Close,
+                                imageVector = CinemaGlyphs.Close,
                                 contentDescription = null,
                                 tint = NuvioTheme.colors.TextSecondary
                             )
                         } else {
                             Icon(
-                                imageVector = Icons.Default.Add,
+                                imageVector = CinemaGlyphs.Plus,
                                 contentDescription = null,
                                 tint = NuvioTheme.colors.TextTertiary
                             )

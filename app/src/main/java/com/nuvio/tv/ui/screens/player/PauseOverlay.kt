@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.player
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.compose.foundation.layout.Arrangement
@@ -314,7 +316,7 @@ private fun CastDetailView(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                imageVector = CinemaGlyphs.ArrowLeft,
                 contentDescription = null,
                 tint = NuvioTheme.colors.TextSecondary,
                 modifier = Modifier.size(NuvioTheme.spacing.xl)

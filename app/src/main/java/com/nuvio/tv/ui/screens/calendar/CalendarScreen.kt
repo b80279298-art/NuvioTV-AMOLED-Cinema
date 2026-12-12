@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.calendar
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
@@ -173,8 +175,8 @@ private fun ViewModeSwitcher(
             ) {
                 Icon(
                     imageVector = when (mode) {
-                        CalendarViewMode.MONTH -> Icons.Default.CalendarViewMonth
-                        CalendarViewMode.AGENDA -> Icons.Default.ViewAgenda
+                        CalendarViewMode.MONTH -> CinemaGlyphs.Calendar
+                        CalendarViewMode.AGENDA -> CinemaGlyphs.Stack2
                     },
                     contentDescription = null,
                     modifier = Modifier.size(18.dp)

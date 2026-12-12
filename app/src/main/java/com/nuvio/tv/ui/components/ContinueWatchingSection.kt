@@ -251,6 +251,7 @@ fun ContinueWatchingSection(
         CompositionLocalProvider(LocalBringIntoViewSpec provides horizontalBringIntoViewSpec) {
         LazyRow(
             modifier = Modifier
+                .then(if (LocalCinemaStyle.current) Modifier.shadowRoom(CinemaShadow.Room) else Modifier)
                 .fillMaxWidth()
                 .focusRequester(rowFocusRequester)
                 .focusRestorer {
@@ -263,7 +264,11 @@ fun ContinueWatchingSection(
                         ?: FocusRequester.Default
                 }
                 .focusGroup(),
-            contentPadding = PaddingValues(horizontal = sideInset),
+            contentPadding = PaddingValues(
+                start = sideInset,
+                end = sideInset,
+                bottom = if (LocalCinemaStyle.current) CinemaShadow.Room else 0.dp
+            ),
             horizontalArrangement = Arrangement.spacedBy(if (LocalCinemaStyle.current) CinemaTokens.CardGap else NuvioTheme.spacing.lg),
             state = listState
         ) {

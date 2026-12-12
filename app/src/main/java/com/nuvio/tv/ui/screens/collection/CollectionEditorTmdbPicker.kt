@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.collection
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -755,7 +757,7 @@ fun TmdbActionButtons(
                 primary = false,
                 modifier = Modifier.focusRequester(primaryActionFocusRequester)
             ) {
-                Icon(Icons.Default.Search, contentDescription = null)
+                Icon(CinemaGlyphs.Search, contentDescription = null)
                 Spacer(modifier = Modifier.width(NuvioTheme.spacing.sm))
                 Text(stringResource(R.string.collections_editor_tmdb_search))
             }
@@ -765,7 +767,7 @@ fun TmdbActionButtons(
             primary = true,
             modifier = if (onSearch == null) Modifier.focusRequester(primaryActionFocusRequester) else Modifier
         ) {
-            Icon(Icons.Default.Add, contentDescription = null)
+            Icon(CinemaGlyphs.Plus, contentDescription = null)
             Spacer(modifier = Modifier.width(NuvioTheme.spacing.sm))
             Text(addLabel)
         }

@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.calendar
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import android.text.format.DateFormat
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.background
@@ -164,7 +166,7 @@ internal fun CalendarDayPanel(
                 verticalArrangement = Arrangement.Center
             ) {
                 Icon(
-                    imageVector = Icons.Default.EventBusy,
+                    imageVector = CinemaGlyphs.CalendarOff,
                     contentDescription = null,
                     tint = NuvioTheme.colors.TextTertiary,
                     modifier = Modifier.size(36.dp)
