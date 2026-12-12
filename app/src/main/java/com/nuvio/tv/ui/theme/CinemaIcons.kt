@@ -62,6 +62,46 @@ object CinemaIcons {
         pair("Settings", line = listOf(gear, HUB), solid = listOf(gear), cut = HUB)
     }
 
+    /** The solid set the sidebar and the place label use. */
+    val SideHome = build(
+        "SideHome",
+        lines = emptyList(),
+        fills = listOf(
+            "M10.75 3.35 A1.9 1.9 0 0 1 13.25 3.35 L20.55 9.75 Q21.2 10.32 21.2 11.17 V19.2 A1.9 1.9 0 0 1 19.3 21.1 H15.1 " +
+                "V15.6 A1.1 1.1 0 0 0 14 14.5 H10 A1.1 1.1 0 0 0 8.9 15.6 V21.1 H4.7 A1.9 1.9 0 0 1 2.8 19.2 V11.17 " +
+                "Q2.8 10.32 3.45 9.75 Z"
+        )
+    )
+    val SideSearch = build(
+        "SideSearch",
+        lines = listOf("M3.7 10.6 A6.9 6.9 0 1 0 17.5 10.6 A6.9 6.9 0 1 0 3.7 10.6 Z", "M15.7 15.7 L20.6 20.6"),
+        stroke = 2f
+    )
+    val SideLibrary = build(
+        "SideLibrary",
+        lines = listOf("M4.9 5.5 H19.1 M7.3 2.6 H16.7"),
+        fills = listOf(
+            "M5.6 8.2 H18.4 Q21.4 8.2 21.4 11.2 V18.6 Q21.4 21.6 18.4 21.6 H5.6 Q2.6 21.6 2.6 18.6 V11.2 Q2.6 8.2 5.6 8.2 Z"
+        ),
+        stroke = 1.5f
+    )
+    val SideSettings = ImageVector.Builder("SideSettings", 24.dp, 24.dp, 24f, 24f).apply {
+        fun line(path: String, width: Float) = addPath(
+            addPathNodes(path), stroke = SolidColor(Color.White), strokeLineWidth = width, strokeLineCap = StrokeCap.Round
+        )
+        val teeth = (0 until 18).joinToString(" ") { tooth ->
+            val angle = tooth * PI / 9
+            fun at(radius: Double) = String.format(
+                java.util.Locale.US, "%.2f %.2f", 12 + radius * sin(angle), 12 - radius * cos(angle)
+            )
+            "M${at(9.7)} L${at(7.4)}"
+        }
+        line(teeth, 1.9f)
+        line("M4.7 12 A7.3 7.3 0 1 0 19.3 12 A7.3 7.3 0 1 0 4.7 12 Z", 1.7f)
+        line("M10.3 12 A1.7 1.7 0 1 0 13.7 12 A1.7 1.7 0 1 0 10.3 12 Z", 1.3f)
+        line("M13.7 12 H19 M11.15 10.53 L8.3 5.8 M11.15 13.47 L8.3 18.2", 1.5f)
+    }.build()
+
     val Captions = build(
         "Captions",
         lines = listOf(

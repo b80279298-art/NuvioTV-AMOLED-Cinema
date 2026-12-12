@@ -8,7 +8,6 @@ import coil3.request.transformations
 import coil3.request.SuccessResult
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -18,17 +17,12 @@ import android.graphics.RectF
 import android.graphics.Paint
 import android.graphics.LinearGradient
 import android.graphics.Bitmap
-import com.nuvio.tv.ui.components.ProfileAvatarCircle
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.Immutable
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -48,9 +42,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.nuvio.tv.ui.components.CinemaMenuIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -62,14 +54,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.animation.core.CubicBezierEasing
+import com.nuvio.tv.ui.theme.CinemaIcons
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -91,7 +83,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -128,7 +119,8 @@ private val YEAR_REGEX = Regex("""\b(19|20)\d{2}\b""")
 private const val BUTTON_PLAY = 0
 private const val BUTTON_LIBRARY = 1
 private const val BUTTON_DETAILS = 2
-private const val BUTTON_PROFILE = 3
+private const val BUTTON_NEXT = 3
+private const val BUTTON_PROFILE = 4
 
 /** The active profile as shown in the corner of the hero. */
 @Immutable
@@ -142,6 +134,16 @@ class CinemaProfile(
     val onOpenSidebar: () -> Unit
 )
 
+/** What a page tells the place label in the corner of the screen. */
+class CinemaPlace {
+    /** The page has scrolled on or opened something of its own, so the label steps aside. */
+    var hidden by mutableStateOf(false)
+    /** Focus is on the label. */
+    var labelFocused by mutableStateOf(false)
+}
+
+val LocalCinemaPlace = androidx.compose.runtime.staticCompositionLocalOf { CinemaPlace() }
+
 /** Null when the app has no profile to show. */
 val LocalCinemaProfile = compositionLocalOf<CinemaProfile?> { null }
 
@@ -151,7 +153,8 @@ val LocalCinemaProfile = compositionLocalOf<CinemaProfile?> { null }
  *
  * The whole hero is one focus target and tracks which button is highlighted itself. Moving past the
  * last button pages to the next title, moving before the first pages back, and Left on the first
- * title is left unhandled so the sidebar opens. Up reaches the profile picture in the corner.
+ * title is left unhandled so the sidebar opens. Up reaches the place label in the corner, which the
+ * sidebar draws.
  */
 @Composable
 internal fun CinemaHero(
@@ -205,6 +208,7 @@ internal fun CinemaHero(
         when (button) {
             BUTTON_PLAY -> latestOnPlay(latestItem)
             BUTTON_LIBRARY -> latestOnToggleLibrary(latestItem)
+            BUTTON_NEXT -> activeIndex = (index + 1) % items.size
             BUTTON_PROFILE -> profile?.let {
                 returnToProfile = true
                 it.onOpenSidebar()
@@ -219,7 +223,7 @@ internal fun CinemaHero(
         if (selectedButton == BUTTON_PROFILE) return delta > 0
         val next = selectedButton + delta
         return when {
-            next in BUTTON_PLAY..BUTTON_DETAILS -> { selectedButton = next; true }
+            next in BUTTON_PLAY..(if (items.size > 1) BUTTON_NEXT else BUTTON_DETAILS) -> { selectedButton = next; true }
             delta > 0 -> {
                 if (items.size > 1) {
                     activeIndex = (index + 1) % items.size
@@ -237,6 +241,18 @@ internal fun CinemaHero(
         if (inLibrary) R.string.hero_remove_from_library else R.string.hero_add_to_library
     )
     val profileLabel = stringResource(R.string.cinema_switch_profile)
+    val place = LocalCinemaPlace.current
+    LaunchedEffect(place, focused, selectedButton) { place.labelFocused = focused && selectedButton == BUTTON_PROFILE }
+    androidx.compose.runtime.DisposableEffect(place) { onDispose { place.labelFocused = false } }
+    // The buttons go out and come back with the text when the title changes.
+    val buttonsIn = remember { Animatable(1f) }
+    var buttonsFor by remember { mutableStateOf(item.id) }
+    LaunchedEffect(item.id) {
+        if (buttonsFor == item.id) return@LaunchedEffect
+        buttonsFor = item.id
+        buttonsIn.animateTo(0f, tween(120))
+        buttonsIn.animateTo(1f, tween(350, delayMillis = 180))
+    }
     val detailsLabel = stringResource(R.string.cw_action_go_to_details)
 
     Box(
@@ -302,15 +318,14 @@ internal fun CinemaHero(
                 )
             }
             .graphicsLayer {
-                alpha = (1f - scrollFraction.value * 1.5f).coerceIn(0f, 1f)
-                // Fades each piece on its own instead of through a screen-sized buffer.
-                compositingStrategy = CompositingStrategy.ModulateAlpha
+                // Leaves with the picture, which moves a little faster than the rows.
+                translationY = -60.dp.toPx() * scrollFraction.value.coerceAtMost(1f)
             }
     ) {
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = CinemaTokens.SideMargin, end = CinemaTokens.SideMargin, bottom = 50.dp)
+                .padding(start = CinemaTokens.SideMargin, end = CinemaTokens.SideMargin, bottom = 51.5.dp)
         ) {
             AnimatedContent(
                 targetState = item,
@@ -324,43 +339,25 @@ internal fun CinemaHero(
                 label = "cinemaHeroText"
             ) { shown -> HeroText(shown, showImdbRatings) }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.5.dp))
             Row(
+                modifier = Modifier.graphicsLayer {
+                    alpha = buttonsIn.value
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                },
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                HeroButton(CinemaIcons.Play, playLabel, focused && selectedButton == BUTTON_PLAY, pressed)
                 HeroButton(
-                    icon = CinemaMenuIcons.Play,
-                    label = playLabel,
-                    highlighted = focused && selectedButton == BUTTON_PLAY,
-                    pressed = pressed && selectedButton == BUTTON_PLAY,
-                    solid = true
+                    if (inLibrary) CinemaIcons.Tick else CinemaIcons.Plus,
+                    null,
+                    focused && selectedButton == BUTTON_LIBRARY,
+                    pressed
                 )
-                HeroButton(
-                    icon = if (inLibrary) CinemaMenuIcons.Added else CinemaMenuIcons.Add,
-                    label = null,
-                    highlighted = focused && selectedButton == BUTTON_LIBRARY,
-                    pressed = pressed && selectedButton == BUTTON_LIBRARY,
-                    solid = false
-                )
-                HeroButton(
-                    icon = CinemaMenuIcons.Details,
-                    label = null,
-                    highlighted = focused && selectedButton == BUTTON_DETAILS,
-                    pressed = pressed && selectedButton == BUTTON_DETAILS,
-                    solid = false
-                )
+                HeroButton(CinemaIcons.Info, null, focused && selectedButton == BUTTON_DETAILS, pressed)
+                if (items.size > 1) NextArrow(focused && selectedButton == BUTTON_NEXT)
             }
-        }
-        if (profile != null) {
-            HeroProfile(
-                profile = profile,
-                highlighted = focused && selectedButton == BUTTON_PROFILE,
-                pressed = pressed && selectedButton == BUTTON_PROFILE,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(top = 40.dp, start = CinemaTokens.SideMargin)
-            )
         }
         if (items.size > 1) {
             PageDots(
@@ -368,46 +365,10 @@ internal fun CinemaHero(
                 active = index,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 17.dp)
+                    .padding(bottom = 16.dp)
             )
         }
     }
-}
-
-@Composable
-private fun HeroProfile(
-    profile: CinemaProfile,
-    highlighted: Boolean,
-    pressed: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val scale = animateFloatAsState(
-        targetValue = if (pressed) 0.98f else if (highlighted) 1.12f else 1f,
-        animationSpec = CinemaTokens.focusSpring,
-        label = "heroProfileScale"
-    )
-    val ring = animateFloatAsState(if (highlighted) 1f else 0f, tween(180), label = "heroProfileRing")
-    ProfileAvatarCircle(
-        name = profile.name,
-        colorHex = profile.colorHex,
-        size = 42.dp,
-        avatarImageUrl = profile.avatarImageUrl,
-        imageCrossfade = false,
-        modifier = modifier
-            .graphicsLayer {
-                scaleX = scale.value
-                scaleY = scale.value
-            }
-            .drawWithContent {
-                drawContent()
-                val width = 2.dp.toPx()
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.35f + 0.65f * ring.value),
-                    radius = (size.minDimension - width) / 2f,
-                    style = Stroke(width)
-                )
-            }
-    )
 }
 
 @Composable
@@ -421,7 +382,7 @@ private fun HeroText(item: MetaPreview, showImdbRatings: Boolean) {
                 ImageRequest.Builder(context)
                     .data(url)
                     .crossfade(false)
-                    .size(320.dp.roundToPx(), 96.dp.roundToPx())
+                    .size(260.dp.roundToPx(), 85.dp.roundToPx())
                     .build()
             }
         }
@@ -433,11 +394,11 @@ private fun HeroText(item: MetaPreview, showImdbRatings: Boolean) {
             item.releaseInfo?.let { YEAR_REGEX.find(it)?.value },
             formatHeroRuntime(item.runtime),
             item.imdbRating?.takeIf { showImdbRatings }?.let { String.format(java.util.Locale.US, "IMDb %.1f", it) }
-        ).joinToString("  ·  ")
+        ).joinToString(" · ")
     }
     val ageRating = remember(item.ageRating) { heroAgeRatingBadgeText(item.ageRating) }
 
-    Column(modifier = Modifier.fillMaxWidth(0.5f)) {
+    Column(modifier = Modifier.width(380.dp)) {
         if (logoModel != null && !logoFailed) {
             AsyncImage(
                 model = logoModel,
@@ -446,15 +407,14 @@ private fun HeroText(item: MetaPreview, showImdbRatings: Boolean) {
                 contentScale = ContentScale.Fit,
                 alignment = Alignment.BottomStart,
                 modifier = Modifier
-                    .widthIn(max = 320.dp)
+                    .widthIn(max = 260.dp)
                     .fillMaxWidth()
-                    .height(96.dp)
+                    .height(85.dp)
             )
         } else {
             Text(
                 text = item.name,
-                style = MaterialTheme.typography.displaySmall.copy(
-                    fontWeight = FontWeight.Bold,
+                style = cinemaText(37f, 40f, FontWeight.Bold).copy(
                     textDirection = item.name.contentTextDirection()
                 ),
                 color = CinemaTokens.TextPrimary,
@@ -462,12 +422,12 @@ private fun HeroText(item: MetaPreview, showImdbRatings: Boolean) {
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(9.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = meta,
-                style = MaterialTheme.typography.labelLarge,
-                color = Color.White.copy(alpha = 0.78f),
+                style = cinemaText(12.5f, 16f),
+                color = Color.White,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false)
@@ -486,71 +446,50 @@ private fun HeroText(item: MetaPreview, showImdbRatings: Boolean) {
             }
         }
         item.description?.takeIf { it.isNotBlank() }?.let { description ->
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(9.dp))
             Text(
                 text = description,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    lineHeight = 20.sp,
+                style = cinemaText(12.5f, 16.5f, FontWeight.Normal).copy(
                     textDirection = description.contentTextDirection()
                 ),
-                color = Color.White.copy(alpha = 0.72f),
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
+                color = Color.White.copy(alpha = 0.6f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.width(320.dp)
             )
         }
     }
 }
 
+/** Clear glass at rest, white and a step larger under focus. */
 @Composable
-private fun HeroButton(
-    icon: ImageVector,
-    label: String?,
-    highlighted: Boolean,
-    pressed: Boolean,
-    solid: Boolean
-) {
-    val shape = if (label != null) RoundedCornerShape(CinemaTokens.PillRadius) else CircleShape
-    val scale = animateFloatAsState(
-        targetValue = when {
-            pressed -> CinemaTokens.PRESSED_SCALE
-            highlighted -> CinemaTokens.BUTTON_FOCUS_SCALE
-            else -> 1f
-        },
-        animationSpec = CinemaTokens.focusSpring,
-        label = "heroButtonScale"
-    )
-    val focusAmount = animateFloatAsState(if (highlighted) 1f else 0f, tween(180), label = "heroButtonFill")
-    // The white Play pill reads as primary even without focus, a step dimmer than when it has it.
-    val contentColor by animateColorAsState(
-        if (highlighted || solid) CinemaTokens.TextOnLight else CinemaTokens.TextPrimary,
-        tween(180),
-        label = "heroButtonContent"
-    )
-    Row(
-        modifier = Modifier
-            .graphicsLayer {
-                scaleX = scale.value
-                scaleY = scale.value
-            }
-            .glass(
-                shape = shape,
-                focusAmount = { if (solid) 0.82f + 0.18f * focusAmount.value else focusAmount.value }
-            )
-            .then(if (label != null) Modifier.height(34.dp).padding(start = 22.dp, end = 28.dp) else Modifier.size(34.dp)),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(19.dp))
+private fun HeroButton(icon: ImageVector, label: String?, highlighted: Boolean, pressed: Boolean) {
+    CinemaPill(
+        highlighted = highlighted,
+        pressed = highlighted && pressed,
+        modifier = if (label != null) Modifier.padding(horizontal = 22.dp) else Modifier.width(33.dp)
+    ) { ink ->
+        Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(if (label != null) 15.dp else 17.dp))
         if (label != null) {
             Spacer(Modifier.width(8.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = contentColor,
-                maxLines = 1
-            )
+            Text(label, style = cinemaText(13.5f, 17f, FontWeight.Bold), color = ink, maxLines = 1)
         }
     }
+}
+
+/** On to the next title: an arrow with no button around it. */
+@Composable
+private fun NextArrow(highlighted: Boolean) {
+    val scale = animateFloatAsState(if (highlighted) 1.3f else 1f, CinemaTokens.cardLift, label = "heroNext")
+    Icon(
+        CinemaIcons.Next,
+        contentDescription = null,
+        tint = if (highlighted) Color.White else Color.White.copy(alpha = 0.85f),
+        modifier = Modifier.size(22.dp).graphicsLayer {
+            scaleX = scale.value
+            scaleY = scale.value
+        }
+    )
 }
 
 /** Page dots drawn in one canvas; the active one widens without any layout work. */
@@ -583,7 +522,8 @@ private fun PageDots(count: Int, active: Int, modifier: Modifier = Modifier) {
 private class HeroPictures(val current: ImageBitmap?, val previous: ImageBitmap?, val side: Int = 1)
 
 /**
- * The hero picture. It fills the screen behind the rows, drifts up and dims as the rows come in.
+ * The hero picture. It fills the screen at rest, then goes up with the page, a little faster than
+ * the rows, and gives up its lowest part to the page as they arrive.
  *
  * TV graphics chips have little to spare for full-screen layers, so the shading is painted into the
  * picture once, off the main thread. Changing titles slides an edge across the screen with one
@@ -595,7 +535,6 @@ internal fun CinemaHeroBackdrop(
     activeItem: () -> MetaPreview?,
     nextItem: () -> MetaPreview?,
     scrollFraction: State<Float>,
-    background: Color,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -607,9 +546,9 @@ internal fun CinemaHeroBackdrop(
     var pictures by remember { mutableStateOf(HeroPictures(null, null)) }
     val slide = remember { Animatable(1f) }
 
-    LaunchedEffect(background, isRtl) {
+    LaunchedEffect(isRtl) {
         val loader = SingletonImageLoader.get(context)
-        val shading = HeroShading(requestSize.first, requestSize.second, background.toArgb(), isRtl)
+        val shading = HeroShading(requestSize.first, requestSize.second, HERO_SHADE, isRtl)
         suspend fun load(url: String): ImageBitmap? {
             val request = ImageRequest.Builder(context)
                 .data(url)
@@ -632,7 +571,7 @@ internal fun CinemaHeroBackdrop(
                     pictures = HeroPictures(picture, pictures.current, if (forward != isRtl) 1 else -1)
                 }
                 expectedNext = next
-                if (slide.value < 1f) slide.animateTo(1f, CinemaTokens.settle(visibilityThreshold = 0.002f))
+                if (slide.value < 1f) slide.animateTo(1f, tween(900, easing = HeroSlideEase))
                 pictures = HeroPictures(pictures.current, null)
                 // Ready the next one once the change is over, so decoding does not compete with it.
                 if (!next.isNullOrBlank() && next != current) {
@@ -642,34 +581,37 @@ internal fun CinemaHeroBackdrop(
             }
     }
 
-    val liftPx = with(density) { 56.dp.toPx() }
+    val travelPx = with(density) { 337.dp.toPx() }
+    val trimPx = with(density) { 60.dp.toPx() }
     Canvas(modifier.fillMaxSize()) {
         val fraction = scrollFraction.value
-        // Drawn a little taller than the screen so the upward drift never shows an edge.
-        val scale = lerp(1f, 1f + 2f * liftPx / size.height.coerceAtLeast(1f), fraction)
-        val target = IntSize((size.width * scale).roundToInt(), (size.height * scale).roundToInt())
-        val offset = IntOffset(
-            ((size.width - target.width) / 2f).roundToInt(),
-            ((size.height - target.height) / 2f - liftPx * fraction).roundToInt()
-        )
+        val top = -(travelPx * fraction).roundToInt()
+        val bottom = size.height + top - trimPx * fraction.coerceAtMost(1f)
+        if (bottom <= 0f) return@Canvas
+        val target = IntSize(size.width.roundToInt(), size.height.roundToInt())
         val progress = slide.value.coerceIn(0f, 1f)
         val shown = pictures
+        fun part(picture: ImageBitmap?, from: Float, to: Float, shift: Float) {
+            if (picture == null || to <= from) return
+            clipRect(from, 0f, to, bottom) {
+                drawImage(picture, dstOffset = IntOffset(shift.roundToInt(), top), dstSize = target)
+            }
+        }
         if (progress >= 1f) {
-            shown.current?.let { drawImage(it, dstOffset = offset, dstSize = target) }
+            part(shown.current, 0f, size.width, 0f)
         } else {
             val drift = size.width * PICTURE_DRIFT * shown.side
             val edge = if (shown.side > 0) size.width * (1f - progress) else size.width * progress
-            val incoming = IntOffset(offset.x + (drift * (1f - progress)).roundToInt(), offset.y)
-            val outgoing = IntOffset(offset.x - (drift * progress).roundToInt(), offset.y)
             val (oldLeft, oldRight) = if (shown.side > 0) 0f to edge else edge to size.width
             val (newLeft, newRight) = if (shown.side > 0) edge to size.width else 0f to edge
-            shown.previous?.let { clipRect(oldLeft, 0f, oldRight, size.height) { drawImage(it, dstOffset = outgoing, dstSize = target) } }
-            shown.current?.let { clipRect(newLeft, 0f, newRight, size.height) { drawImage(it, dstOffset = incoming, dstSize = target) } }
+            part(shown.previous, oldLeft, oldRight, -drift * progress)
+            part(shown.current, newLeft, newRight, drift * (1f - progress))
         }
-        val dim = (1f - CinemaTokens.HERO_DIM) * fraction
-        if (dim > 0f) drawRect(background, alpha = dim)
     }
 }
+
+private val HeroSlideEase = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
+private const val HERO_SHADE = 0xFF08090B.toInt()
 
 /** Crops the picture to the screen's shape and paints the shading the text and rows sit on. */
 private class HeroShading(
@@ -694,12 +636,12 @@ private class HeroShading(
         val h = height.toFloat()
         paint.shader = LinearGradient(
             if (isRtl) w else 0f, 0f, if (isRtl) 0f else w, 0f,
-            intArrayOf(shade(0.82f), shade(0.46f), shade(0f)), floatArrayOf(0f, 0.36f, 0.68f), Shader.TileMode.CLAMP
+            intArrayOf(shade(0.82f), shade(0.35f), shade(0f)), floatArrayOf(0f, 0.42f, 0.66f), Shader.TileMode.CLAMP
         )
         canvas.drawRect(0f, 0f, w, h, paint)
         paint.shader = LinearGradient(
             0f, 0f, 0f, h,
-            intArrayOf(shade(0f), shade(0.62f), shade(0.97f)), floatArrayOf(0.42f, 0.72f, 1f), Shader.TileMode.CLAMP
+            intArrayOf(shade(0f), shade(0.72f), shade(1f)), floatArrayOf(0.44f, 0.76f, 0.96f), Shader.TileMode.CLAMP
         )
         canvas.drawRect(0f, 0f, w, h, paint)
         // Kept in graphics memory: no copy on the Java side and no upload on the first frame.

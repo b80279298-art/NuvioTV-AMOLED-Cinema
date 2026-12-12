@@ -540,12 +540,24 @@ fun ClassicHomeContent(
     val cinemaHeroFraction = remember(columnListState, density, cinemaHeroHeight) {
         val travelPx = with(density) { CINEMA_HERO_TRAVEL.toPx() }
         derivedStateOf {
+            // Past 1 the picture keeps going until it is off the screen.
             if (columnListState.firstVisibleItemIndex > 0) {
-                1f
+                2f
             } else {
-                (columnListState.firstVisibleItemScrollOffset / travelPx).coerceIn(0f, 1f)
+                (columnListState.firstVisibleItemScrollOffset / travelPx).coerceIn(0f, 2f)
             }
         }
+    }
+    if (cinema) {
+        // The place label belongs to the top of the page.
+        val place = LocalCinemaPlace.current
+        LaunchedEffect(place, heroVisible) {
+            snapshotFlow {
+                columnListState.firstVisibleItemIndex > 0 ||
+                    with(density) { columnListState.firstVisibleItemScrollOffset > 40.dp.toPx() }
+            }.collect { place.hidden = it }
+        }
+        DisposableEffect(place) { onDispose { place.hidden = false } }
     }
     val cinemaExtras = if (cinema) {
         androidx.hilt.navigation.compose.hiltViewModel<CinemaHomeExtrasViewModel>()
@@ -777,8 +789,7 @@ fun ClassicHomeContent(
                 val index = heroItems.indexOfFirst { it.id == activeHeroItem?.id }
                 if (index >= 0 && heroItems.size > 1) heroItems[(index + 1) % heroItems.size] else null
             },
-            scrollFraction = cinemaHeroFraction,
-            background = backgroundColor
+            scrollFraction = cinemaHeroFraction
         )
     } else if (heroVisible) {
         ClassicImmersiveHeroBackdrop(

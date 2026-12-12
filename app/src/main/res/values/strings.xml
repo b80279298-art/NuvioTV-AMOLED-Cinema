@@ -1097,7 +1097,8 @@
     <string name="layout_title">Layout Settings</string>
     <string name="layout_subtitle">Adjust home layout, content visibility, and poster behavior</string>
     <string name="player_info_tab">Info</string>
-    <string name="cinema_switch_profile">Switch profile</string>
+    <string name="cinema_switch_profile">Switch Profile</string>
+    <string name="cinema_add_profile">Add Profile</string>
     <string name="cinema_row_moods">Browse by Mood</string>
     <string name="cinema_row_genres">Browse by Genre</string>
     <string name="cinema_row_addons">Your Add-ons</string>

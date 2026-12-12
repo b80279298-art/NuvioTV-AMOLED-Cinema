@@ -56,7 +56,6 @@ object CinemaTokens {
     const val FOCUS_SCALE = 1.10f
     const val BUTTON_FOCUS_SCALE = 1.06f
     const val PRESSED_SCALE = 0.95f
-    const val HERO_DIM = 0.35f
 
     val focusSpring = spring<Float>(dampingRatio = 0.8f, stiffness = 400f)
 

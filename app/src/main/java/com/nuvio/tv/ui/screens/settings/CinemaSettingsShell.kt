@@ -114,6 +114,11 @@ internal fun CinemaSettingsShell(
 ) {
     val help = remember { mutableStateOf<String?>(null) }
     LaunchedEffect(openCategory) { help.value = null }
+    val place = com.nuvio.tv.ui.screens.home.cinema.LocalCinemaPlace.current
+    androidx.compose.runtime.DisposableEffect(place, openCategory != null) {
+        place.hidden = openCategory != null
+        onDispose { place.hidden = false }
+    }
     Box(Modifier.fillMaxSize()) {
         CinemaSettingsPicture(
             section = sections.firstOrNull { it.category == (openCategory ?: focusedCategory) },
@@ -137,7 +142,6 @@ internal fun CinemaSettingsShell(
             )
             Box(Modifier.fillMaxSize()) {
                 if (category == null) {
-                    SettingsPlaceLabel(Modifier.padding(start = 22.dp, top = 30.dp))
                     LazyColumn(
                         state = listState,
                         modifier = listModifier
@@ -189,38 +193,6 @@ internal fun CinemaSettingsShell(
 }
 
 /** Names the page in the corner the sidebar opens from. */
-@Composable
-private fun SettingsPlaceLabel(modifier: Modifier) {
-    Row(modifier = modifier.height(30.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-            contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(16.dp)
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxHeight()
-                .background(Color.Black.copy(alpha = 0.16f), RoundedCornerShape(15.dp))
-                .padding(start = 3.dp, end = 13.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                Modifier.size(24.dp).background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(CinemaIcons.Settings.line, null, tint = Color.White, modifier = Modifier.size(15.dp))
-            }
-            Spacer(Modifier.width(6.dp))
-            Text(
-                text = stringResource(R.string.nav_settings),
-                style = cinemaRowTextStyle().copy(fontWeight = FontWeight.Bold),
-                color = Color.White
-            )
-        }
-    }
-}
-
 @Composable
 internal fun cinemaRowTextStyle(): TextStyle = MaterialTheme.typography.bodyLarge.copy(
     fontSize = 14.sp,
