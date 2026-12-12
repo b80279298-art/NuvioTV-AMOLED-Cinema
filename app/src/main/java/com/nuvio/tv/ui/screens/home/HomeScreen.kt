@@ -95,7 +95,8 @@ fun HomeScreen(
     onNavigateToCatalogSeeAll: (String, String, String) -> Unit = { _, _, _ -> },
     onNavigateToFolderDetail: (String, String) -> Unit = { _, _ -> },
     onPlayItem: (MetaPreview) -> Unit = {},
-    onOpenGenre: (genre: String, type: String) -> Unit = { _, _ -> },
+    onOpenGenre: (genre: String, name: String, colour: Int) -> Unit = { _, _, _ -> },
+    onOpenAddon: (addonBaseUrl: String, name: String) -> Unit = { _, _ -> },
     onOpenAddons: () -> Unit = {},
     onOpenAbout: () -> Unit = {}
 ) {
@@ -388,6 +389,7 @@ fun HomeScreen(
                                 onContinueWatchingPlay = onContinueWatchingClick,
                                 onPlayItem = onPlayItem,
                                 onOpenGenre = onOpenGenre,
+                                onOpenAddon = onOpenAddon,
                                 onOpenAddons = onOpenAddons,
                                 onOpenAbout = onOpenAbout
                             )
@@ -550,7 +552,8 @@ private fun ClassicHomeRoute(
     onCatalogItemLongPress: (MetaPreview, String) -> Unit,
     onContinueWatchingPlay: (ContinueWatchingItem) -> Unit,
     onPlayItem: (MetaPreview) -> Unit,
-    onOpenGenre: (String, String) -> Unit,
+    onOpenGenre: (String, String, Int) -> Unit,
+    onOpenAddon: (String, String) -> Unit,
     onOpenAddons: () -> Unit,
     onOpenAbout: () -> Unit
 ) {

@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.detail
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.components.cinemaGlassBorder
 import com.nuvio.tv.ui.components.cinemaEnter
 import androidx.compose.ui.graphics.graphicsLayer
@@ -335,7 +337,7 @@ fun HeroContentSection(
                                 icon = if (cinema) {
                                     if (isInLibrary) CinemaIcons.Tick else CinemaIcons.Plus
                                 } else if (isInLibrary) {
-                                    Icons.Default.Bookmark
+                                    CinemaGlyphs.Bookmark
                                 } else {
                                     null
                                 },
@@ -350,12 +352,21 @@ fun HeroContentSection(
                                 onFocused = onHeroActionFocused
                             )
 
+                            if (cinema) {
+                                ActionIconButton(
+                                    icon = CinemaIcons.Page,
+                                    contentDescription = stringResource(R.string.hero_synopsis_read_more),
+                                    onClick = onShowFullDescription,
+                                    onFocused = onHeroActionFocused
+                                )
+                            }
+
                             if (canToggleWatched) {
                                 ActionIconButton(
                                     icon = if (isMovieWatched) {
-                                        Icons.Default.Visibility
+                                        CinemaGlyphs.Eye
                                     } else {
-                                        Icons.Default.VisibilityOff
+                                        CinemaGlyphs.EyeOff
                                     },
                                     contentDescription = if (isMovieWatched) {
                                         stringResource(R.string.hero_mark_unwatched)
@@ -391,7 +402,7 @@ fun HeroContentSection(
 
                             if (showRandomEpisodeButton) {
                                 ActionIconButton(
-                                    icon = if (episodeShuffle.enabled) Icons.Default.Stop else Icons.Default.Shuffle,
+                                    icon = if (episodeShuffle.enabled) CinemaGlyphs.Stop else CinemaGlyphs.Shuffle,
                                     contentDescription = stringResource(
                                         if (episodeShuffle.enabled) R.string.shuffle_stop else R.string.random_episode_title
                                     ),
@@ -404,8 +415,6 @@ fun HeroContentSection(
                     }
                     if (cinema) {
                         // Reads top to bottom: facts, synopsis, then the buttons.
-                        val synopsisFocusRequester = remember { FocusRequester() }
-                        var synopsisFocusable by remember(meta.description) { mutableStateOf(false) }
                         CinemaKindLine(
                             meta = meta,
                             imdb = meta.imdbRating.takeUnless { hideMetaInfoImdb },
@@ -418,22 +427,16 @@ fun HeroContentSection(
                             Spacer(modifier = Modifier.height(14.dp))
                         }
 
-                        meta.description?.let { description ->
-                            SynopsisDescription(
-                                description = description,
-                                onShowFullDescription = onShowFullDescription,
+                        // The whole text is behind the page button, so this is only ever read.
+                        meta.description?.takeIf { it.isNotBlank() }?.let { description ->
+                            Text(
+                                text = description,
+                                style = com.nuvio.tv.ui.screens.home.cinema.cinemaText(11.75f, 15f)
+                                    .copy(textDirection = description.contentTextDirection()),
+                                color = Color.White.copy(alpha = 0.72f),
                                 maxLines = 4,
-                                focusRequester = synopsisFocusRequester,
-                                upFocusRequester = FocusRequester.Cancel,
-                                downFocusRequester = playButtonFocusRequester,
-                                onFocused = onHeroActionFocused,
-                                onTruncationChanged = {
-                                    synopsisFocusable = it
-                                    onTruncationChanged(it)
-                                },
-                                modifier = Modifier
-                                    .cinemaEnter(2)
-                                    .width(335.dp)
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.cinemaEnter(2).width(330.dp)
                             )
                         }
 
@@ -464,7 +467,7 @@ fun HeroContentSection(
                                 }
                             )
                             CompositionLocalProvider(
-                                LocalHeroActionUp provides if (synopsisFocusable) synopsisFocusRequester else FocusRequester.Cancel
+                                LocalHeroActionUp provides FocusRequester.Cancel
                             ) { actions() }
                         }
                     } else {

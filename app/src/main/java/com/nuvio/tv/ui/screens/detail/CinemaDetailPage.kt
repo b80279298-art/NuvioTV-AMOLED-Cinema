@@ -490,21 +490,29 @@ internal fun CinemaStarring(meta: Meta, modifier: Modifier = Modifier) {
             .map { it.name }
         people.ifEmpty { meta.cast }.take(3).joinToString(", ")
     }
-    if (names.isBlank()) return
+    val directors = remember(meta.director) { meta.director.take(2).joinToString(", ") }
+    if (names.isBlank() && directors.isBlank()) return
     val label = stringResource(R.string.cinema_detail_starring)
-    val text: AnnotatedString = remember(names, label) {
+    val directorLabel = stringResource(R.string.cast_role_director)
+    val text: AnnotatedString = remember(names, directors, label, directorLabel) {
         buildAnnotatedString {
-            withStyle(SpanStyle(color = Faint)) { append("$label ") }
-            append(names)
+            fun line(heading: String, people: String) {
+                if (people.isBlank()) return
+                if (length > 0) append("\n")
+                withStyle(SpanStyle(color = Faint)) { append("$heading ") }
+                append(people)
+            }
+            line(label, names)
+            line(directorLabel, directors)
         }
     }
     Text(
         text = text,
         style = cinemaText(11.5f, 16f, FontWeight.Medium),
         color = Color.White,
-        maxLines = 3,
+        maxLines = 4,
         overflow = TextOverflow.Ellipsis,
-        modifier = modifier.width(180.dp)
+        modifier = modifier.width(205.dp)
     )
 }
 

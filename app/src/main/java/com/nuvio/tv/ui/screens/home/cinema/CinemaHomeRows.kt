@@ -89,6 +89,8 @@ import com.nuvio.tv.ui.components.PosterCardStyle
 import com.nuvio.tv.ui.components.glass
 import com.nuvio.tv.ui.components.rowTitleMotion
 import com.nuvio.tv.ui.screens.home.HomeRow
+import com.nuvio.tv.ui.components.CinemaShadow
+import com.nuvio.tv.ui.components.shadowRoom
 import com.nuvio.tv.ui.theme.CinemaIcons
 import com.nuvio.tv.ui.theme.CinemaTokens
 import com.nuvio.tv.ui.util.formatHeroRuntime
@@ -364,6 +366,7 @@ private fun <T> CinemaCardRow(
             LazyRow(
                 state = anchor.listState,
                 modifier = Modifier
+                    .shadowRoom(CinemaShadow.Room)
                     .fillMaxWidth()
                     .focusRequester(anchor.focusRequester)
                     .focusRestorer {
@@ -373,7 +376,11 @@ private fun <T> CinemaCardRow(
                         requesters[index] ?: FocusRequester.Default
                     }
                     .focusGroup(),
-                contentPadding = PaddingValues(horizontal = CinemaTokens.SideMargin),
+                contentPadding = PaddingValues(
+                    start = CinemaTokens.SideMargin,
+                    end = CinemaTokens.SideMargin,
+                    bottom = CinemaShadow.Room
+                ),
                 horizontalArrangement = Arrangement.spacedBy(CinemaTokens.CardGap)
             ) {
                 itemsIndexed(items, key = { _, item -> key(item) }, contentType = { _, _ -> "card" }) { index, item ->
@@ -446,6 +453,9 @@ private val Tints = listOf(
     0xFF8A3FD1 to 0xFF1D1247, 0xFFC9992B to 0xFF4A2309, 0xFF2394B8 to 0xFF0D2A3F, 0xFFD04A86 to 0xFF37123A,
     0xFF5A8F2E to 0xFF14301D, 0xFF6B6F7C to 0xFF1D2028
 ).map { (from, to) -> Brush.linearGradient(listOf(Color(from).copy(alpha = 0.82f), Color(to).copy(alpha = 0.9f))) }
+
+/** The colour of the [index]th genre card, also worn by the page it opens. */
+internal fun cinemaTint(index: Int): Brush = Tints[index.mod(Tints.size)]
 
 private val TileName = cinemaText(15.5f, 19f, FontWeight.SemiBold)
 
@@ -559,7 +569,7 @@ internal fun CinemaAddonsRow(
     rows: List<CatalogRow>,
     style: PosterCardStyle,
     anchor: CinemaRowAnchor,
-    onClick: () -> Unit
+    onClick: (addon: CinemaAddon, hasShelves: Boolean) -> Unit
 ) = CinemaCardRow(stringResource(R.string.cinema_row_addons), addons, anchor, key = { it.id }) { index, addon, onFocus, requester ->
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -567,7 +577,8 @@ internal fun CinemaAddonsRow(
     val poster = remember(addon.id, rows) {
         rows.firstOrNull { it.addonBaseUrl == addon.id }?.items?.firstOrNull()?.poster?.takeIf { it != PLACEHOLDER_IMAGE_URL }
     }
-    CinemaTile(addon.name, style, onFocus, onClick, requester) {
+    val hasShelves = remember(addon.id, rows) { rows.any { it.addonBaseUrl == addon.id } }
+    CinemaTile(addon.name, style, onFocus, { onClick(addon, hasShelves) }, requester) {
         Column(Modifier.fillMaxSize()) {
             Box(
                 Modifier.fillMaxWidth().height(artHeight).background(Color(0xFF1C1D1D)),
@@ -737,6 +748,7 @@ internal fun CinemaPill(
     highlighted: Boolean,
     pressed: Boolean,
     modifier: Modifier = Modifier,
+    fill: Color = CinemaTokens.GlassControl,
     content: @Composable (ink: Color) -> Unit
 ) {
     val scale = animateFloatAsState(
@@ -744,11 +756,11 @@ internal fun CinemaPill(
         CinemaTokens.cardLift,
         label = "pillScale"
     )
-    val fill = animateFloatAsState(if (highlighted) 1f else 0f, tween(140), label = "pillFill")
+    val light = animateFloatAsState(if (highlighted) 1f else 0f, tween(140), label = "pillFill")
     Row(
         modifier = Modifier
             .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
-            .glass(RoundedCornerShape(16.5.dp), focusAmount = { fill.value })
+            .glass(RoundedCornerShape(16.5.dp), fill = fill, focusAmount = { light.value })
             .height(33.dp)
             .then(modifier),
         horizontalArrangement = Arrangement.Center,

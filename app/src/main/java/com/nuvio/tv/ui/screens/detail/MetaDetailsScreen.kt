@@ -3604,7 +3604,14 @@ private fun MetaDetailsContent(
             )
         }
 
-        meta.description?.takeIf { showSynopsisOverlay && it.isNotBlank() }?.let { synopsis ->
+        if (cinema && showSynopsisOverlay) {
+            CinemaDetailsPopup(
+                meta = meta,
+                runtime = remember(meta.runtime) { meta.runtime?.let(::formatRuntime) },
+                onDismiss = { showSynopsisOverlay = false }
+            )
+        }
+        meta.description?.takeIf { !cinema && showSynopsisOverlay && it.isNotBlank() }?.let { synopsis ->
             SynopsisOverlay(
                 title = meta.name,
                 description = synopsis,

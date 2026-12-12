@@ -361,12 +361,35 @@ private fun PlaybackNavHost(
                 onNavigateToFolderDetail = { collectionId, folderId ->
                     navController.navigate(Screen.FolderDetail.createRoute(collectionId, folderId))
                 },
-                onOpenGenre = { genre, type ->
-                    com.nuvio.tv.ui.screens.search.DiscoverRequest.put(genre, type)
-                    navController.navigate(Screen.Discover.route)
+                onOpenGenre = { genre, name, colour ->
+                    navController.navigate(Screen.CinemaShelves.genre(genre, name, colour))
+                },
+                onOpenAddon = { addonBaseUrl, name ->
+                    navController.navigate(Screen.CinemaShelves.addon(addonBaseUrl, name))
                 },
                 onOpenAddons = { navController.navigate(Screen.AddonManager.route) },
                 onOpenAbout = { navController.navigate(Screen.About.route) }
+            )
+        }
+
+        composable(
+            route = Screen.CinemaShelves.route,
+            arguments = listOf(
+                navArgument("kind") { type = NavType.StringType },
+                navArgument("value") { type = NavType.StringType },
+                navArgument("title") { type = NavType.StringType },
+                navArgument("colour") { type = NavType.IntType }
+            )
+        ) {
+            com.nuvio.tv.ui.screens.home.cinema.CinemaShelvesScreen(
+                posterCardStyle = com.nuvio.tv.ui.screens.home.cinema.CinemaShelfPosters,
+                onNavigateToDetail = { id, type, addonBaseUrl ->
+                    navController.navigate(Screen.Detail.createRoute(id, type, addonBaseUrl))
+                },
+                onNavigateToCatalogSeeAll = { catalogId, addonId, type ->
+                    navController.navigate(Screen.CatalogSeeAll.createRoute(catalogId, addonId, type))
+                },
+                onBackPress = { navController.popBackStack() }
             )
         }
 

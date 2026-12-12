@@ -180,6 +180,18 @@ sealed class Screen(val route: String) {
         }
     }
 
+    /** A genre's or an add-on's own page. An add-on goes by a hash: its address can hold a key. */
+    data object CinemaShelves : Screen("cinema_shelves/{kind}/{value}/{title}/{colour}") {
+        private fun encode(value: String): String =
+            URLEncoder.encode(value.ifBlank { " " }, "UTF-8").replace("+", "%20")
+
+        fun genre(genre: String, name: String, colour: Int) =
+            "cinema_shelves/genre/${encode(genre)}/${encode(name)}/$colour"
+
+        fun addon(baseUrl: String, name: String) =
+            "cinema_shelves/addon/${baseUrl.hashCode()}/${encode(name)}/${(name.hashCode() and 0xFFFF)}"
+    }
+
     data object Collections : Screen("collections")
 
     data object CollectionEditor : Screen("collection_editor?collectionId={collectionId}") {

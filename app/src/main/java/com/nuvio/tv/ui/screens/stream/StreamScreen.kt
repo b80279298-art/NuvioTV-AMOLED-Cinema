@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.stream
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.components.cinemaFill
 import com.nuvio.tv.ui.util.towardEnd
 import com.nuvio.tv.ui.util.isRtlLayout
@@ -106,6 +108,7 @@ import com.nuvio.tv.ui.components.StreamsSkeletonList
 import com.nuvio.tv.ui.screens.player.LoadingOverlay
 import com.nuvio.tv.ui.screens.player.AddonFilterChips
 import com.nuvio.tv.ui.screens.player.focusChip
+import com.nuvio.tv.ui.theme.LocalCinemaStyle
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.navigation.sourceSelectionRestoreTarget
 import androidx.compose.runtime.DisposableEffect
@@ -435,12 +438,56 @@ fun StreamScreen(
     }
 
     val showOverlay = uiState.showDirectAutoPlayOverlay || uiState.externalPlayerOverlayVisible
+    val cinemaPage = LocalCinemaStyle.current && uiState.autoPlayDecided && !showOverlay
+
+    val onSharedStreamSelected: (Stream) -> Unit = { stream ->
+        scope.coroutineLaunch {
+            val playbackInfo = viewModel.resolveStreamForPlayback(
+                stream = stream,
+                saveLastLink = false,
+                progressPercent = (resumePercent?.toDouble() ?: 0.0) * 100.0
+            )
+            if (playbackInfo != null) {
+                pendingRestoreOnResume = true
+                routePlayback(playbackInfo)
+                viewModel.onEvent(StreamScreenEvent.OnAutoPlayConsumed)
+            }
+        }
+    }
+    val onStreamSelected: (Stream) -> Unit = { stream ->
+        val currentIndex = uiState.filteredStreams.indexOfFirst {
+            it.url == stream.url &&
+                it.infoHash == stream.infoHash &&
+                it.ytId == stream.ytId &&
+                it.serverTarget == stream.serverTarget &&
+                it.addonName == stream.addonName
+        }
+        if (currentIndex >= 0) {
+            focusedStreamIndex = currentIndex
+        }
+        scope.coroutineLaunch {
+            val playbackInfo = viewModel.resolveStreamForPlayback(
+                stream = stream,
+                progressPercent = (resumePercent?.toDouble() ?: 0.0) * 100.0
+            )
+            if (playbackInfo != null) {
+                viewModel.persistBingeGroupForStream(stream)
+                pendingRestoreOnResume = true
+                routePlayback(playbackInfo)
+                viewModel.onEvent(StreamScreenEvent.OnAutoPlayConsumed)
+            }
+        }
+    }
+    val onFocusRestored = {
+        restoreFocusedStream = false
+        if (restoreSourceSelection) onSourceSelectionRestoreHandled()
+    }
 
     Box(
         modifier = Modifier.fillMaxSize()
     ) {
-        // Full screen backdrop
-        StreamBackdrop(
+        // Full screen backdrop; the Cinema page brings its own
+        if (!cinemaPage) StreamBackdrop(
             backdrop = uiState.backdrop ?: uiState.poster,
             isLoading = uiState.isLoading,
             modifier = if (streamHazeState != null && uiState.autoPlayDecided && !showOverlay) {
@@ -472,6 +519,22 @@ fun StreamScreen(
                 },
                 progress = uiState.directAutoPlayProgress,
                 modifier = Modifier.fillMaxSize()
+            )
+        } else if (cinemaPage) {
+            CinemaStreamPage(
+                state = uiState,
+                resumeText = resumeText,
+                sharedStream = sharedStream,
+                partySource = partySource,
+                restoreIndex = focusedStreamIndex,
+                shouldRestore = restoreFocusedStream,
+                onRestored = onFocusRestored,
+                onAddonSelected = { viewModel.onEvent(StreamScreenEvent.OnAddonFilterSelected(it)) },
+                onRefresh = { viewModel.onEvent(StreamScreenEvent.OnRefresh) },
+                onRetry = { viewModel.onEvent(StreamScreenEvent.OnRetry) },
+                onMoreNeeded = { viewModel.expandFilteredStreamsIfNeeded() },
+                onSharedSelected = onSharedStreamSelected,
+                onSelected = onStreamSelected
             )
         } else {
             // Content overlay
@@ -511,52 +574,11 @@ fun StreamScreen(
                     onRefresh = { viewModel.onEvent(StreamScreenEvent.OnRefresh) },
                     sharedStream = sharedStream,
                     partySource = partySource,
-                    onSharedStreamSelected = { stream ->
-                        scope.coroutineLaunch {
-                            val playbackInfo = viewModel.resolveStreamForPlayback(
-                                stream = stream,
-                                saveLastLink = false,
-                                progressPercent = (resumePercent?.toDouble() ?: 0.0) * 100.0
-                            )
-                            if (playbackInfo != null) {
-                                pendingRestoreOnResume = true
-                                routePlayback(playbackInfo)
-                                viewModel.onEvent(StreamScreenEvent.OnAutoPlayConsumed)
-                            }
-                        }
-                    },
-                    onStreamSelected = { stream ->
-                        val currentIndex = uiState.filteredStreams.indexOfFirst {
-                            it.url == stream.url &&
-                                it.infoHash == stream.infoHash &&
-                                it.ytId == stream.ytId &&
-                                it.serverTarget == stream.serverTarget &&
-                                it.addonName == stream.addonName
-                        }
-                        if (currentIndex >= 0) {
-                            focusedStreamIndex = currentIndex
-                        }
-                        scope.coroutineLaunch {
-                            val playbackInfo = viewModel.resolveStreamForPlayback(
-                                stream = stream,
-                                progressPercent = (resumePercent?.toDouble() ?: 0.0) * 100.0
-                            )
-                            if (playbackInfo != null) {
-                                viewModel.persistBingeGroupForStream(stream)
-                                pendingRestoreOnResume = true
-                                routePlayback(playbackInfo)
-                                viewModel.onEvent(StreamScreenEvent.OnAutoPlayConsumed)
-                            }
-                        }
-                    },
+                    onSharedStreamSelected = onSharedStreamSelected,
+                    onStreamSelected = onStreamSelected,
                     focusedStreamIndex = focusedStreamIndex,
                     shouldRestoreFocusedStream = restoreFocusedStream,
-                    onRestoreFocusedStreamHandled = {
-                        restoreFocusedStream = false
-                        if (restoreSourceSelection) {
-                            onSourceSelectionRestoreHandled()
-                        }
-                    },
+                    onRestoreFocusedStreamHandled = onFocusRestored,
                     onRetry = { viewModel.onEvent(StreamScreenEvent.OnRetry) },
                     onExpandStreams = { viewModel.expandFilteredStreamsIfNeeded() },
                     hazeState = streamHazeState,
@@ -1074,7 +1096,7 @@ private fun ErrorState(
         modifier = Modifier.padding(NuvioTheme.spacing.xxl)
     ) {
         Icon(
-            imageVector = Icons.Default.Warning,
+            imageVector = CinemaGlyphs.Warning,
             contentDescription = null,
             modifier = Modifier.size(NuvioTheme.spacing.xxxl),
             tint = NuvioTheme.colors.Error

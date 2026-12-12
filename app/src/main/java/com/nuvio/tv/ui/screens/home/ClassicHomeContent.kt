@@ -126,7 +126,9 @@ fun ClassicHomeContent(
     onFocusedRowKeyChanged: (String?) -> Unit = {},
     scrollToTopTrigger: Int = 0,
     onRequestLazyCatalogLoad: (String) -> Unit = {},
-    onOpenGenre: (genre: String, type: String) -> Unit = { _, _ -> },
+    /** [name] heads the page: the genre itself, or the mood it stands for. */
+    onOpenGenre: (genre: String, name: String, colour: Int) -> Unit = { _, _, _ -> },
+    onOpenAddon: (addonBaseUrl: String, name: String) -> Unit = { _, _ -> },
     onOpenAddons: () -> Unit = {},
     onOpenAbout: () -> Unit = {}
 ) {
@@ -748,14 +750,23 @@ fun ClassicHomeContent(
                 }
                 CinemaAddonsBanner(heroPosters, requester, { focusHere(0) }, onOpenAddons, onOpenAbout)
             }
-            CinemaExtraRow.MOODS -> CinemaMoodsRow(cinemaTopics?.moods.orEmpty(), posterCardStyle, anchor) {
-                onOpenGenre(it.genre, it.type)
+            CinemaExtraRow.MOODS -> {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                CinemaMoodsRow(cinemaTopics?.moods.orEmpty(), posterCardStyle, anchor) {
+                    onOpenGenre(it.genre, context.getString(it.name), 2)
+                }
             }
-            CinemaExtraRow.GENRES -> CinemaGenresRow(cinemaTopics?.genres.orEmpty(), posterCardStyle, anchor) {
-                onOpenGenre(it.genre, it.type)
+            CinemaExtraRow.GENRES -> {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val genres = cinemaTopics?.genres.orEmpty()
+                CinemaGenresRow(genres, posterCardStyle, anchor) {
+                    onOpenGenre(it.genre, com.nuvio.tv.ui.util.localizedGenreLabel(context, it.genre), genres.indexOf(it))
+                }
             }
             CinemaExtraRow.ADDONS ->
-                CinemaAddonsRow(cinemaExtras?.addons.orEmpty(), catalogs, posterCardStyle, anchor, onOpenAddons)
+                CinemaAddonsRow(cinemaExtras?.addons.orEmpty(), catalogs, posterCardStyle, anchor) { addon, hasShelves ->
+                    if (hasShelves) onOpenAddon(addon.id, addon.name) else onOpenAddons()
+                }
             CinemaExtraRow.LIBRARY -> CinemaLibraryRow(
                 items = cinemaExtras?.library.orEmpty(),
                 style = posterCardStyle,

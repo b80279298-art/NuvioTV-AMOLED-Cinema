@@ -545,6 +545,9 @@ internal fun CinemaHeroBackdrop(
     }
     var pictures by remember { mutableStateOf(HeroPictures(null, null)) }
     val slide = remember { Animatable(1f) }
+    // The lists behind these change when add-ons refresh, while the collector below lives on.
+    val latestActive by rememberUpdatedState(activeItem)
+    val latestNext by rememberUpdatedState(nextItem)
 
     LaunchedEffect(isRtl) {
         val loader = SingletonImageLoader.get(context)
@@ -561,7 +564,7 @@ internal fun CinemaHeroBackdrop(
 
         var shownUrl: String? = null
         var expectedNext: String? = null
-        snapshotFlow { activeItem()?.backdropUrl to nextItem()?.backdropUrl }
+        snapshotFlow { latestActive()?.backdropUrl to latestNext()?.backdropUrl }
             .collectLatest { (current, next) ->
                 if (current != shownUrl) {
                     val picture = current?.takeIf { it.isNotBlank() }?.let { load(it) }
