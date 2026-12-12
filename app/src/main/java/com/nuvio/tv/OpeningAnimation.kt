@@ -45,19 +45,13 @@ internal class OpeningAnimation private constructor(private val activity: Activi
             cover,
             ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         )
-        sweep = ValueAnimator.ofFloat(0f, 1f).apply {
-            startDelay = SWEEP_DELAY_MS
-            duration = SWEEP_MS
-            interpolator = PathInterpolator(0.4f, 0f, 0.2f, 1f)
-            addUpdateListener { tile.light = it.animatedValue as Float }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    swept = true
-                    leaveWhenReady()
-                }
-            })
-            start()
-        }
+        // Apple's launch holds the icon briefly on black, no sweep, then the icon
+        // scales up and fades as Home crosses in. Hold for a minimum so the tile
+        // never just flashes, then leave as soon as the first screen is ready.
+        cover.postDelayed({
+            swept = true
+            leaveWhenReady()
+        }, HOLD_MS)
         // Loading that takes unusually long is shown as it is, not hidden behind the logo.
         cover.postDelayed({ leave() }, LONGEST_MS)
     }
@@ -88,8 +82,8 @@ internal class OpeningAnimation private constructor(private val activity: Activi
         if (leaving) return
         leaving = true
         sweep?.cancel()
-        tile.animate().scaleX(1.14f).scaleY(1.14f).alpha(0f)
-            .setDuration(LEAVE_MS).setInterpolator(PathInterpolator(0.4f, 0f, 0.9f, 0.6f)).start()
+        tile.animate().scaleX(1.08f).scaleY(1.08f).alpha(0f)
+            .setDuration(LEAVE_MS).setInterpolator(PathInterpolator(0.4f, 0f, 0.2f, 1f)).start()
         cover.animate().alpha(0f).setDuration(LEAVE_MS)
             .withEndAction { (cover.parent as? ViewGroup)?.removeView(cover) }
             .start()
@@ -136,9 +130,8 @@ internal class OpeningAnimation private constructor(private val activity: Activi
     companion object {
         private const val TILE_DP = 150
         private const val TILE_CORNER = 0.235f
-        private const val SWEEP_DELAY_MS = 120L
-        private const val SWEEP_MS = 720L
-        private const val LEAVE_MS = 300L
+        private const val HOLD_MS = 520L
+        private const val LEAVE_MS = 360L
         private const val LONGEST_MS = 3_000L
 
         /** Once per process, so coming back to the app never replays it. */
