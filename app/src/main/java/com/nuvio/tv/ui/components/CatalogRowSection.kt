@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.components
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
 import androidx.compose.ui.layout.onSizeChanged
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.graphicsLayer
@@ -285,7 +286,8 @@ internal fun CatalogRowSection(
         val raw = catalogRow.rawType.takeIf { it.isNotBlank() } ?: catalogRow.apiType
         localizedContentType(catalogContext, raw)
     }
-    val catalogTitle = remember(catalogRow.catalogName, typeLabel, showCatalogTypeSuffix) {
+    val catalogTitle = remember(catalogRow.catalogName, typeLabel, showCatalogTypeSuffix, cinemaKind) {
+        if (cinemaKind != null) return@remember cinemaRowName(catalogContext, catalogRow, showCatalogTypeSuffix)
         val formattedName = catalogRow.catalogName.replaceFirstChar { it.uppercase() }
         if (formattedName.isBlank()) ""
         else if (showCatalogTypeSuffix && typeLabel.isNotEmpty()) "$formattedName - $typeLabel" else formattedName
@@ -395,6 +397,7 @@ internal fun CatalogRowSection(
         LazyRow(
             state = listState,
             modifier = Modifier
+                .then(if (cinema) Modifier.shadowRoom(CinemaShadow.Room) else Modifier)
                 .fillMaxWidth()
                 .onFocusChanged { rowHasFocusRef.value = it.hasFocus }
                 .focusRequester(resolvedRowFocusRequester)
@@ -421,7 +424,11 @@ internal fun CatalogRowSection(
                     }
                 }
                 .focusGroup(),
-            contentPadding = PaddingValues(start = sideInset, end = if (cinemaScroll) sideInset else 200.dp),
+            contentPadding = PaddingValues(
+                start = sideInset,
+                end = if (cinemaScroll) sideInset else 200.dp,
+                bottom = if (cinemaScroll) CinemaShadow.Room else 0.dp
+            ),
             horizontalArrangement = Arrangement.spacedBy(if (cinema) CinemaTokens.CardGap else NuvioTheme.spacing.lg)
         ) {
             itemsIndexed(
@@ -607,7 +614,7 @@ internal fun CatalogRowSection(
                                 verticalArrangement = Arrangement.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                    imageVector = CinemaGlyphs.ArrowRight,
                                     contentDescription = null,
                                     modifier = Modifier.size(NuvioTheme.spacing.xxl),
                                     tint = NuvioTheme.colors.TextSecondary
@@ -699,4 +706,18 @@ private fun CinemaPosterPrefetch(
                 }
             }
     }
+}
+
+/** "Popular Movies" rather than "Popular - Movie", and nothing added to a name that says it already. */
+private fun cinemaRowName(context: android.content.Context, row: CatalogRow, withType: Boolean): String {
+    val name = row.catalogName.trim().replaceFirstChar { it.uppercase() }
+    if (name.isEmpty() || !withType) return name
+    val (kind, words) = when (row.apiType.lowercase()) {
+        "movie" -> R.string.cinema_search_movies to listOf("movie", "film")
+        "series" -> R.string.cinema_search_shows to listOf("show", "series")
+        else -> return name
+    }
+    val label = context.getString(kind)
+    if (words.any { name.contains(it, ignoreCase = true) } || name.contains(label, ignoreCase = true)) return name
+    return "$name $label"
 }
