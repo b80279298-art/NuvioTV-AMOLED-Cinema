@@ -165,9 +165,9 @@ internal fun CinemaSidebar(
     )
     val glassIn = animateFloatAsState(if (glass.value != null) 1f else 0f, tween(90), label = "sidebarGlass")
     val profileFocused = expanded && focusedIndex == drawerItems.size
-    // Home shows who is watching; other places show what they are.
+    // The label says where you are; the open sidebar shows who is watching.
     val showAvatar = animateFloatAsState(
-        if (profile != null && !switcherOpen && (expanded || section.route == Screen.Home.route)) 1f else 0f,
+        if (profile != null && !switcherOpen && expanded) 1f else 0f,
         tween(200),
         label = "placeAvatar"
     )
