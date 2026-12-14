@@ -2,7 +2,7 @@
 
 # Nuvio TV Cinema
 
-An unofficial fork of [Nuvio TV](https://github.com/NuvioMedia/NuvioTV) with a cinema-style interface for Android TV.
+An unofficial fork of [Nuvio TV](https://github.com/NuvioMedia/NuvioTV) with a cinema-style interface for Android TV, inspired by the Apple TV app.
 
 [Download the latest APK](https://github.com/gadgetcue/NuvioTV-Cinema/releases/latest) · [Changelog](CHANGELOG.md)
 
@@ -46,6 +46,8 @@ Copy `local.example.properties` to `local.properties`, fill in your own values, 
 
 - Cinema fork by [@gadgetcue](https://github.com/gadgetcue).
 - Nuvio TV and everything it is built on is the work of [NuvioMedia and its contributors](https://github.com/NuvioMedia/NuvioTV/graphs/contributors).
+
+- The design is inspired by the Apple TV app. This project is not affiliated with Apple.
 
 Please report problems with this fork here, not to NuvioMedia.
 
