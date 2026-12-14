@@ -62,13 +62,36 @@ fun Modifier.overVideoPanel(
     if (LocalCinemaStyle.current) glass(shape, fill = CinemaTokens.OverVideoPanel) else background(other)
 }
 
+/** Give dialogs and player lists the same deceleration, with room for focus at the edge. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@androidx.compose.runtime.Composable
+internal fun CinemaMenuScroll(content: @androidx.compose.runtime.Composable () -> Unit) {
+    val spec = remember {
+        object : androidx.compose.foundation.gestures.BringIntoViewSpec {
+            @Suppress("OVERRIDE_DEPRECATION")
+            override val scrollAnimationSpec = CinemaTokens.homeScroll
+
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+                if (size >= containerSize) return 0f
+                val margin = minOf(size * 0.25f, (containerSize - size) / 2f)
+                return CinemaTokens.rowScrollDistance(offset, size, containerSize, margin)
+            }
+        }
+    }
+    val local = androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+    androidx.compose.runtime.CompositionLocalProvider(
+        local provides if (LocalCinemaStyle.current) spec else local.current,
+        content = content
+    )
+}
+
 /** Pop-up panels grow the last few percent into place on a soft spring while they fade in. */
 fun Modifier.cinemaPopIn(): Modifier = composed {
     if (!LocalCinemaStyle.current) return@composed this
     val scale = remember { Animatable(0.94f) }
     val fade = remember { Animatable(0f) }
     LaunchedEffect(Unit) { scale.animateTo(1f, CinemaTokens.focusSpring) }
-    LaunchedEffect(Unit) { fade.animateTo(1f, tween(160)) }
+    LaunchedEffect(Unit) { fade.animateTo(1f, CinemaTokens.libraryFade) }
     graphicsLayer {
         alpha = fade.value
         scaleX = scale.value

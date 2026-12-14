@@ -11,6 +11,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import android.view.KeyEvent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import com.nuvio.tv.ui.theme.CinemaTokens
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -53,9 +54,9 @@ internal fun PlayerOverlayScaffold(
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(animationSpec = tween(if (asPanel) 180 else 250)) +
-            if (asPanel) scaleIn(tween(220), 0.9f, PanelCorner) else EnterTransition.None,
+            if (asPanel) scaleIn(CinemaTokens.menuOpen, 0.9f, PanelCorner) else EnterTransition.None,
         exit = fadeOut(animationSpec = tween(200)) +
-            if (asPanel) scaleOut(tween(200), 0.94f, PanelCorner) else ExitTransition.None,
+            if (asPanel) scaleOut(CinemaTokens.menuClose, 0.9f, PanelCorner) else ExitTransition.None,
         modifier = modifier
     ) {
         val focusRequester = remember { FocusRequester() }

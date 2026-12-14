@@ -29,6 +29,8 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -58,7 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import com.nuvio.tv.ui.components.NuvioDialogWindow
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.tv.material3.Icon
@@ -133,7 +135,7 @@ fun CinemaContextMenu(
     val glass = rememberGlassSnapshot(active = true)
     LaunchedEffect(Unit) { CinemaMenuAnchor.current()?.pulse() }
 
-    Dialog(
+    NuvioDialogWindow(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
@@ -148,7 +150,7 @@ fun CinemaContextMenu(
         val scale = remember { Animatable(0.82f) }
         val fade = remember { Animatable(0f) }
         LaunchedEffect(Unit) { scale.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 620f)) }
-        LaunchedEffect(Unit) { fade.animateTo(1f, tween(180)) }
+        LaunchedEffect(Unit) { fade.animateTo(1f, CinemaTokens.libraryFade) }
         val firstItem = remember { FocusRequester() }
         LaunchedEffect(Unit) { runCatching { firstItem.requestFocus() } }
 
@@ -222,8 +224,11 @@ fun CinemaContextMenu(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 8.dp)
                 )
-                items.forEachIndexed { index, item ->
-                    MenuRow(item, if (index == 0) Modifier.focusRequester(firstItem) else Modifier)
+                val firstEnabled = items.indexOfFirst { it.enabled }
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    items.forEachIndexed { index, item ->
+                        MenuRow(item, if (index == firstEnabled) Modifier.focusRequester(firstItem) else Modifier)
+                    }
                 }
             }
         }
@@ -233,21 +238,21 @@ fun CinemaContextMenu(
 @Composable
 private fun MenuRow(item: CinemaMenuItem, modifier: Modifier) {
     var focused by remember { mutableStateOf(false) }
-    val fill = animateFloatAsState(if (focused) 1f else 0f, tween(140), label = "menuRowFill")
+    val fill = animateFloatAsState(if (focused) 1f else 0f, CinemaTokens.menuFocus(focused), label = "menuRowFill")
     val tint by animateColorAsState(
         when {
             focused -> CinemaTokens.TextOnLight
             item.enabled -> CinemaTokens.TextPrimary
             else -> CinemaTokens.TextSecondary
         },
-        tween(140),
+        tween(if (focused) 75 else 150, easing = if (focused) CinemaTokens.easeIn else CinemaTokens.easeOut),
         label = "menuRowTint"
     )
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(46.dp)
-            .clip(RoundedCornerShape(15.dp))
+            .clip(RoundedCornerShape(23.dp))
             .drawBehind { if (fill.value > 0f) drawRect(CinemaTokens.GlassFocused, alpha = fill.value) }
             .onFocusChanged { focused = it.isFocused }
             .clickable(
@@ -269,7 +274,10 @@ private fun MenuRow(item: CinemaMenuItem, modifier: Modifier) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        Icon(item.icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        Icon(item.icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp).graphicsLayer {
+            scaleX = 1f + 0.1f * fill.value
+            scaleY = scaleX
+        })
     }
 }
 

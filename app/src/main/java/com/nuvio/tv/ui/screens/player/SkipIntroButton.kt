@@ -156,12 +156,15 @@ fun SkipIntroButton(
 
     AnimatedVisibility(
         visible = isVisible,
-        enter = scaleIn(tween(300), initialScale = 0.8f),
-        exit = scaleOut(tween(200), targetScale = 0.8f),
+        enter = if (cinema) androidx.compose.animation.EnterTransition.None else scaleIn(tween(300), initialScale = 0.8f),
+        exit = if (cinema) androidx.compose.animation.ExitTransition.None else scaleOut(tween(200), targetScale = 0.8f),
         modifier = modifier
     ) {
         val contentAlpha by transition.animateFloat(
-            transitionSpec = { tween(if (targetState == EnterExitState.Visible) 300 else 200) },
+            transitionSpec = {
+                if (cinema) CinemaTokens.skipFade
+                else tween(if (targetState == EnterExitState.Visible) 300 else 200)
+            },
             label = "skipIntroAlpha"
         ) { state -> if (state == EnterExitState.Visible) 1f else 0f }
         Card(

@@ -5,6 +5,7 @@ import com.nuvio.tv.ui.theme.CinemaGlyphs
 import com.nuvio.tv.ui.components.cinemaGlassBorder
 import com.nuvio.tv.ui.theme.CinemaTokens
 import com.nuvio.tv.ui.theme.LocalCinemaStyle
+import com.nuvio.tv.ui.components.buttonBlur
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
@@ -88,7 +89,7 @@ internal fun RatingActionButton(
 
     Surface(
         onClick = onClick,
-        modifier = Modifier
+        modifier = Modifier.buttonBlur(shape)
             .onFocusChanged { state ->
                 focused = state.isFocused
                 if (state.isFocused) onFocused()

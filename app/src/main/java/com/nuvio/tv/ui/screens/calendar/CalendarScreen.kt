@@ -1,6 +1,9 @@
 package com.nuvio.tv.ui.screens.calendar
 
 import com.nuvio.tv.ui.theme.CinemaGlyphs
+import com.nuvio.tv.ui.theme.CinemaTokens
+import com.nuvio.tv.ui.theme.LocalCinemaStyle
+import com.nuvio.tv.ui.screens.library.LibraryTop
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
@@ -57,6 +60,7 @@ fun CalendarScreen(
     showBuiltInHeader: Boolean = true,
     onEpisodeClick: (NextUpInfo) -> Unit
 ) {
+    val cinema = LocalCinemaStyle.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val viewMode by viewModel.viewMode.collectAsStateWithLifecycle()
     var autoFocusPending by remember { mutableStateOf(true) }
@@ -68,11 +72,11 @@ fun CalendarScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(NuvioTheme.colors.Background)
-            .padding(top = NuvioTheme.spacing.xl)
+            .background(if (cinema) CinemaTokens.Page else NuvioTheme.colors.Background)
+            .padding(top = if (cinema) LibraryTop else NuvioTheme.spacing.xl)
     ) {
         CalendarHeader(
-            showBuiltInHeader = showBuiltInHeader,
+            showBuiltInHeader = showBuiltInHeader && !cinema,
             showUpdating = uiState.isRefreshing && uiState.isLoaded,
             viewMode = viewMode,
             switcherRequester = switcherRequester,
@@ -85,12 +89,13 @@ fun CalendarScreen(
         val mode = viewMode ?: return@Column
         Crossfade(
             targetState = mode,
-            animationSpec = NuvioMotion.focusTween(),
+            animationSpec = if (cinema) CinemaTokens.libraryFade else NuvioMotion.focusTween(),
             label = "calendarViewMode",
             modifier = Modifier
                 .weight(1f)
                 .onFocusChanged { contentHasFocus = it.hasFocus }
         ) { target ->
+            com.nuvio.tv.ui.components.CinemaMenuScroll {
             when (target) {
                 CalendarViewMode.MONTH -> CalendarMonthView(
                     state = uiState,
@@ -104,6 +109,7 @@ fun CalendarScreen(
                     onAutoFocused = { autoFocusPending = false },
                     onEpisodeClick = onEpisodeClick
                 )
+            }
             }
         }
     }
@@ -121,7 +127,7 @@ private fun CalendarHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = NuvioTheme.spacing.xxxl),
+            .padding(horizontal = if (LocalCinemaStyle.current) CinemaTokens.SideMargin else NuvioTheme.spacing.xxxl),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -160,11 +166,16 @@ private fun ViewModeSwitcher(
     Row(horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)) {
         CalendarViewMode.entries.forEach { mode ->
             val isSelected = mode == selected
+            val cinema = LocalCinemaStyle.current
             Button(
                 onClick = { if (!isSelected) onSelected(mode) },
                 colors = ButtonDefaults.colors(
-                    containerColor = if (isSelected) NuvioTheme.colors.FocusBackground else NuvioTheme.colors.BackgroundCard,
-                    contentColor = NuvioTheme.colors.TextPrimary
+                    containerColor = if (cinema) {
+                        if (isSelected) CinemaTokens.GlassFillStrong else CinemaTokens.RowFill
+                    } else if (isSelected) NuvioTheme.colors.FocusBackground else NuvioTheme.colors.BackgroundCard,
+                    contentColor = NuvioTheme.colors.TextPrimary,
+                    focusedContainerColor = if (cinema) CinemaTokens.RowFocused else NuvioTheme.colors.FocusBackground,
+                    focusedContentColor = if (cinema) CinemaTokens.TextOnLight else NuvioTheme.colors.TextPrimary
                 ),
                 modifier = Modifier
                     .then(if (isSelected) Modifier.focusRequester(selectedRequester) else Modifier)

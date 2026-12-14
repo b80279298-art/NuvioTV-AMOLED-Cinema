@@ -264,6 +264,8 @@ class PlayerViewModel @Inject constructor(
         postPlayRecommendationController.returnToPlayer()
     }
 
+    internal val playerHistory get() = watchProgressRepository.continueWatching
+
     fun scheduleHideControls() {
         controller.scheduleHideControls()
     }

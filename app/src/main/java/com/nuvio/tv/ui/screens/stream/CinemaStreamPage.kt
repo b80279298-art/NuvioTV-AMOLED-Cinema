@@ -31,9 +31,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -42,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -74,11 +77,16 @@ import com.nuvio.tv.ui.theme.CinemaIcons
 import com.nuvio.tv.ui.theme.CinemaTokens
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 private val PageShade =
     Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.18f), Color.Black.copy(alpha = 0.45f)))
+private val SourceListTop = 126.dp
+private val HomeSourceFocusCentre = 260.dp
+private val SourceRowHeight = 52.dp
 
 private enum class SourceMenu { QUALITY, LANGUAGE, SORT }
 
@@ -130,12 +138,76 @@ internal fun CinemaStreamPage(
         sharedStream?.let { cinemaSources(listOf(it.stream), HashMap()).first() }
     }
     val listState = rememberLazyListState()
+    val density = LocalDensity.current
+    val defaultBringIntoViewSpec = LocalBringIntoViewSpec.current
+    val sourceFocusRequesters = remember { HashMap<String, FocusRequester>() }
+    val sourceMoveScope = rememberCoroutineScope()
+    var focusedSourceIndex by remember { mutableIntStateOf(0) }
+    var pendingSourceIndex by remember { mutableStateOf<Int?>(null) }
+    var sourceMoveJob by remember { mutableStateOf<Job?>(null) }
     val firstRow = remember { FocusRequester() }
     val restoredRow = remember { FocusRequester() }
     val allTab = remember { FocusRequester() }
     val pills = remember { SourceMenu.entries.associateWith { FocusRequester() } }
     var restoreKey by remember { mutableStateOf<String?>(null) }
     val sharedRows = if (shared != null) 1 else 0
+    val sourceCount = shown.size + sharedRows
+
+    val moveSourceFocus: (Int) -> Unit = { direction ->
+        if (sourceCount > 0) {
+            val from = pendingSourceIndex ?: focusedSourceIndex
+            val target = (from + direction).coerceIn(0, sourceCount - 1)
+            if (target != from) {
+                val key = if (sharedRows == 1 && target == 0) "\u0000shared" else shown[target - sharedRows].key
+                val requester = sourceFocusRequesters.getOrPut(key) { FocusRequester() }
+                val targetIsVisible = listState.layoutInfo.visibleItemsInfo.any { it.index == target }
+                if (targetIsVisible) {
+                    // Let Compose move focus immediately. The Home-style
+                    // BringIntoViewSpec owns the scroll animation; starting a
+                    // second animateScrollToItem here made held-D-pad repeats
+                    // cancel and restart each other.
+                    sourceMoveJob?.cancel()
+                    sourceMoveJob = null
+                    pendingSourceIndex = null
+                    if (runCatching { requester.requestFocus() }.getOrDefault(false)) {
+                        focusedSourceIndex = target
+                    }
+                } else {
+                    // A lazy row outside composition needs one scroll to mount
+                    // it. Coalesce held-key repeats to the newest destination
+                    // instead of restarting this animation on every repeat.
+                    pendingSourceIndex = target
+                    if (sourceMoveJob?.isActive != true) {
+                        sourceMoveJob = sourceMoveScope.launch {
+                            while (true) {
+                                val destination = pendingSourceIndex ?: break
+                                val destinationKey = if (sharedRows == 1 && destination == 0) {
+                                    "\u0000shared"
+                                } else {
+                                    shown.getOrNull(destination - sharedRows)?.key ?: break
+                                }
+                                val destinationRequester = sourceFocusRequesters.getOrPut(destinationKey) { FocusRequester() }
+                                val focusCentreInListPx = with(density) {
+                                    (HomeSourceFocusCentre - SourceListTop).toPx()
+                                }
+                                val scrollOffsetPx = with(density) {
+                                    (SourceRowHeight / 2).roundToPx() - focusCentreInListPx.roundToInt()
+                                }
+                                listState.animateScrollToItem(destination, scrollOffset = scrollOffsetPx)
+                                if (pendingSourceIndex == destination) {
+                                    if (destinationRequester.requestFocusAfterFrames(frames = 1)) {
+                                        focusedSourceIndex = destination
+                                    }
+                                    if (pendingSourceIndex == destination) pendingSourceIndex = null
+                                }
+                            }
+                            sourceMoveJob = null
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         if (state.filteredStreams.isEmpty() && shared == null && !shouldRestore) {
@@ -343,19 +415,22 @@ internal fun CinemaStreamPage(
             }
         }
 
-        val spec = remember {
+        val focusCentreInListPx = with(density) {
+            (HomeSourceFocusCentre - SourceListTop).toPx()
+        }
+        val spec = remember(defaultBringIntoViewSpec, focusCentreInListPx) {
             object : BringIntoViewSpec {
                 @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
-                override val scrollAnimationSpec = CinemaTokens.rowScroll
+                override val scrollAnimationSpec = defaultBringIntoViewSpec.scrollAnimationSpec
                 override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) =
-                    offset - (containerSize - size) * 0.32f
+                    offset + size / 2f - focusCentreInListPx
             }
         }
         CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier
-                    .padding(start = 310.dp, top = 126.dp)
+                    .padding(start = 310.dp, top = SourceListTop)
                     .fillMaxSize()
                     .focusGroup(),
                 contentPadding = PaddingValues(start = 20.dp, end = CinemaTokens.SideMargin, top = 9.dp, bottom = 27.dp),
@@ -369,7 +444,11 @@ internal fun CinemaStreamPage(
                             onFocus = { current = it },
                             onClick = { onSharedSelected(sharedStream.stream) },
                             onSide = step,
-                            modifier = Modifier.focusRequester(firstRow)
+                            onVertical = moveSourceFocus,
+                            modifier = Modifier
+                                .focusRequester(sourceFocusRequesters.getOrPut("\u0000shared") { FocusRequester() })
+                                .onFocusChanged { if (it.hasFocus) focusedSourceIndex = 0 }
+                                .focusRequester(firstRow)
                         )
                     }
                 }
@@ -381,7 +460,10 @@ internal fun CinemaStreamPage(
                         onFocus = { current = it },
                         onClick = { onSelected(source.stream) },
                         onSide = step,
+                        onVertical = moveSourceFocus,
                         modifier = Modifier
+                            .focusRequester(sourceFocusRequesters.getOrPut(source.key) { FocusRequester() })
+                            .onFocusChanged { if (it.hasFocus) focusedSourceIndex = index + sharedRows }
                             .then(if (index == 0 && shared == null) Modifier.focusRequester(firstRow) else Modifier)
                             .then(if (source.key == restoreKey) Modifier.focusRequester(restoredRow) else Modifier)
                     )

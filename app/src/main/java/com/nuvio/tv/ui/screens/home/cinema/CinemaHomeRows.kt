@@ -3,7 +3,6 @@ package com.nuvio.tv.ui.screens.home.cinema
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -72,14 +71,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.CatalogRow
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.PLACEHOLDER_IMAGE_URL
-import com.nuvio.tv.domain.model.PosterShape
+
 import com.nuvio.tv.domain.model.WatchProgress
 import com.nuvio.tv.domain.model.enabledAddons
 import com.nuvio.tv.domain.repository.AddonRepository
@@ -118,6 +116,7 @@ internal enum class CinemaExtraRow(val key: String) {
     MOODS("cinema_moods"),
     ADDONS("cinema_addons"),
     LIBRARY("cinema_library"),
+    TRAILERS("cinema_trailers"), COLLECTIONS("cinema_collections"),
     GENRES("cinema_genres"),
     RECENT("cinema_recent")
 }
@@ -127,17 +126,17 @@ private val RankedCatalog = Regex("top|popular|trending|most.?watched|imdb", Reg
 /** What the catalogues become, from the first: two rankings, then a repeating mix. */
 private val KindPattern = listOf(
     CinemaRowKind.GROWING, CinemaRowKind.GROWING, CinemaRowKind.FEATURE, CinemaRowKind.GROWING,
-    CinemaRowKind.GROWING, CinemaRowKind.DATED, CinemaRowKind.NUMBERED, CinemaRowKind.WIDE
+    CinemaRowKind.GROWING, CinemaRowKind.DATED, CinemaRowKind.NUMBERED, CinemaRowKind.GROWING
 )
 
-internal fun cinemaRowKinds(rows: List<HomeRow>, landscape: Boolean): List<CinemaRowKind> {
+internal fun cinemaRowKinds(rows: List<HomeRow>): List<CinemaRowKind> {
     var rankedAtStart = 0
     var step = 0
     return rows.map { row ->
         val catalog = (row as? HomeRow.Catalog)?.row ?: return@map CinemaRowKind.GROWING
         val ranked = RankedCatalog.containsMatchIn(catalog.catalogId) || RankedCatalog.containsMatchIn(catalog.catalogName)
         when {
-            landscape || catalog.items.firstOrNull()?.posterShape == PosterShape.LANDSCAPE -> CinemaRowKind.WIDE
+
             ranked && rankedAtStart < 2 -> { rankedAtStart++; CinemaRowKind.NUMBERED }
             else -> KindPattern[step++ % KindPattern.size].let {
                 if (it == CinemaRowKind.NUMBERED && !ranked) CinemaRowKind.GROWING else it
@@ -152,7 +151,12 @@ internal fun cinemaExtrasAfter(index: Int, count: Int): List<CinemaExtraRow> {
     return buildList {
         if (at(5)) { add(CinemaExtraRow.BANNER); add(CinemaExtraRow.MOODS) }
         if (at(7)) { add(CinemaExtraRow.ADDONS); add(CinemaExtraRow.LIBRARY) }
-        if (index == count - 1) { add(CinemaExtraRow.GENRES); add(CinemaExtraRow.RECENT) }
+        if (at(8)) {
+            add(CinemaExtraRow.TRAILERS)
+            add(CinemaExtraRow.COLLECTIONS)
+            add(CinemaExtraRow.GENRES)
+            add(CinemaExtraRow.RECENT)
+        }
     }
 }
 
@@ -213,7 +217,7 @@ internal class CinemaHomeExtrasViewModel @Inject constructor(
 internal class CinemaTopic(val name: Int, val genre: String, val type: String, val posters: List<String>)
 
 @Immutable
-internal class CinemaTopics(val moods: List<CinemaTopic> = emptyList(), val genres: List<CinemaTopic> = emptyList()) {
+internal class CinemaTopics(val trailers: List<MetaPreview> = emptyList(), val moods: List<CinemaTopic> = emptyList(), val genres: List<CinemaTopic> = emptyList()) {
     companion object {
         /** What Home worked out last, for Search to browse by. */
         var last by mutableStateOf(CinemaTopics())
@@ -237,16 +241,19 @@ internal fun rememberCinemaTopics(rows: List<HomeRow>): State<CinemaTopics> =
         kotlinx.coroutines.delay(300)
         value = withContext(Dispatchers.Default) {
             val byGenre = LinkedHashMap<String, MutableList<MetaPreview>>()
+            val trailers = mutableListOf<MetaPreview>()
             val seen = HashSet<String>()
             for (row in rows) {
                 val items = (row as? HomeRow.Catalog)?.row?.items ?: continue
                 for (item in items) {
                     if (item.poster.isNullOrBlank() || item.poster == PLACEHOLDER_IMAGE_URL || !seen.add(item.id)) continue
+                    if (trailers.size < 20 && (item.trailers.isNotEmpty() || item.trailerYtIds.isNotEmpty() || item.trailerUrls.isNotEmpty())) trailers.add(item)
                     item.genres.forEach { byGenre.getOrPut(it) { ArrayList() }.add(item) }
                 }
             }
             fun List<MetaPreview>.mainType() = if (count { it.apiType == "series" } * 2 > size) "series" else "movie"
             CinemaTopics(
+                trailers = trailers,
                 moods = Moods.mapNotNull { (name, genres) ->
                     val genre = genres.firstOrNull { it in byGenre } ?: return@mapNotNull null
                     val items = genres.flatMap { byGenre[it].orEmpty() }.distinctBy { it.id }
@@ -397,7 +404,8 @@ private fun <T> CinemaCardRow(
 }
 
 @Composable
-internal fun CinemaLibraryRow(
+internal fun CinemaMediaRow(
+    trailers: Boolean,
     items: List<MetaPreview>,
     style: PosterCardStyle,
     anchor: CinemaRowAnchor,
@@ -406,8 +414,8 @@ internal fun CinemaLibraryRow(
     onHold: (MetaPreview) -> Unit,
     onFocusItem: (MetaPreview) -> Unit
 ) = CinemaCardRow(
-    title = stringResource(R.string.nav_library),
-    subtitle = stringResource(R.string.cinema_row_library_desc),
+    title = stringResource(if (trailers) R.string.cinema_row_trailers else R.string.nav_library),
+    subtitle = if (trailers) null else stringResource(R.string.cinema_row_library_desc),
     items = items,
     anchor = anchor,
     key = { it.apiType + it.id },
@@ -621,19 +629,16 @@ private val BannerShade = Brush.horizontalGradient(
 private val BannerShape = RoundedCornerShape(16.dp)
 
 /**
- * The full-width card about add-ons. It is one focus target that tracks its two buttons itself, so
- * the page scrolls to the card and not to a button inside it.
+ * One focus target keeps vertical scrolling anchored to the full movie banner.
  */
 @Composable
-internal fun CinemaAddonsBanner(
+internal fun CinemaMoviesBanner(
     posters: List<String>,
     focusRequester: FocusRequester,
     onFocus: () -> Unit,
-    onBrowse: () -> Unit,
-    onAbout: () -> Unit
+    onBrowse: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
-    var button by remember { mutableIntStateOf(0) }
     var pressed by remember { mutableStateOf(false) }
     val label = stringResource(R.string.cinema_banner_browse)
     val headline = stringResource(R.string.cinema_banner_title)
@@ -646,21 +651,19 @@ internal fun CinemaAddonsBanner(
             .onFocusChanged {
                 if (focused != it.isFocused) {
                     focused = it.isFocused
-                    if (it.isFocused) { button = 0; onFocus() }
+                    if (it.isFocused) onFocus() else pressed = false
                 }
             }
             .onKeyEvent { event ->
                 val native = event.nativeKeyEvent
                 val down = native.action == AndroidKeyEvent.ACTION_DOWN
                 when (native.keyCode) {
-                    AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> { if (down) button = 1; true }
-                    AndroidKeyEvent.KEYCODE_DPAD_LEFT -> if (button == 1) { if (down) button = 0; true } else false
                     AndroidKeyEvent.KEYCODE_DPAD_CENTER, AndroidKeyEvent.KEYCODE_ENTER, AndroidKeyEvent.KEYCODE_NUMPAD_ENTER -> {
                         if (down) {
                             if (native.repeatCount == 0) pressed = true
                         } else if (pressed) {
                             pressed = false
-                            if (button == 0) onBrowse() else onAbout()
+                            onBrowse()
                         }
                         true
                     }
@@ -686,14 +689,11 @@ internal fun CinemaAddonsBanner(
                 color = Color.White,
                 modifier = Modifier.padding(top = 7.dp).width(260.dp)
             )
-            Row(Modifier.padding(top = 11.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CinemaPill(focused && button == 0, pressed && button == 0, Modifier.width(195.dp)) { ink ->
-                    Text(label, style = cinemaText(14f, 18f, FontWeight.SemiBold), color = ink)
-                }
-                CinemaPill(focused && button == 1, pressed && button == 1, Modifier.width(33.dp)) { ink ->
-                    Icon(CinemaIcons.Info, null, tint = ink, modifier = Modifier.size(18.dp))
-                }
+            Spacer(Modifier.height(11.dp))
+            CinemaPill(focused, pressed, Modifier.width(195.dp)) { ink ->
+                Text(label, style = cinemaText(14f, 18f, FontWeight.SemiBold), color = ink)
             }
+            Spacer(Modifier.height(6.dp))
             Text(
                 stringResource(R.string.cinema_banner_desc),
                 style = cinemaText(11.25f, 15f, FontWeight.Normal),
@@ -753,10 +753,10 @@ internal fun CinemaPill(
 ) {
     val scale = animateFloatAsState(
         if (pressed) CinemaTokens.PRESSED_SCALE else if (highlighted) CinemaTokens.BUTTON_FOCUS_SCALE else 1f,
-        CinemaTokens.cardLift,
+        if (pressed) CinemaTokens.cardPress(true) else CinemaTokens.buttonFocus(highlighted),
         label = "pillScale"
     )
-    val light = animateFloatAsState(if (highlighted) 1f else 0f, tween(140), label = "pillFill")
+    val light = animateFloatAsState(if (highlighted) 1f else 0f, CinemaTokens.buttonFocus(highlighted), label = "pillFill")
     Row(
         modifier = Modifier
             .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
@@ -765,7 +765,7 @@ internal fun CinemaPill(
             .then(modifier),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
-    ) { content(if (highlighted) CinemaTokens.TextOnLight else Color.White) }
+    ) { content(androidx.compose.ui.graphics.lerp(Color.White, CinemaTokens.TextOnLight, light.value)) }
 }
 
 /** Posters for the banner, taken from across the catalogues rather than one row. */
@@ -785,4 +785,55 @@ internal fun cinemaRestingCentre(cardHeightDp: Float): Float = when {
     cardHeightDp < 170f -> 275f
     cardHeightDp < 300f -> 258.5f
     else -> 255f
+}
+
+@Composable
+internal fun CollectionPicture(
+    pictures: List<String>,
+    request: (String) -> Any,
+    modifier: Modifier
+) {
+    var attempt by remember(pictures) { mutableIntStateOf(0) }
+    val url = pictures.getOrNull(attempt)
+    if (url == null) {
+        Box(modifier.background(CinemaTokens.Page), contentAlignment = Alignment.Center) {
+            androidx.tv.material3.Icon(
+                com.nuvio.tv.ui.theme.CinemaGlyphs.Stack2, null, Modifier.size(58.dp), tint = Color.White
+            )
+        }
+    } else {
+        val model = remember(url, request) { request(url) }
+        AsyncImage(
+            model = model, contentDescription = null, contentScale = ContentScale.Crop,
+            alignment = Alignment.TopCenter, modifier = modifier,
+            onError = { if (pictures.getOrNull(attempt) == url) attempt++ }
+        )
+    }
+}
+
+@Composable
+internal fun CinemaCollectionsRow(
+    rows: List<CatalogRow>,
+    style: PosterCardStyle,
+    anchor: CinemaRowAnchor,
+    onClick: (CatalogRow, Int) -> Unit
+) = CinemaCardRow(
+    stringResource(R.string.cinema_row_collections),
+    rows.distinctBy { Triple(it.addonId, it.catalogId, it.apiType) },
+    anchor,
+    key = { "${it.addonId}|${it.catalogId}|${it.apiType}" }
+) { index, row, onFocus, requester ->
+    val context = LocalContext.current
+    val pictures = remember(row.items) { collectionPictures(row.items) }
+    val (widthPx, heightPx) = rememberPosterPixels(style)
+    CinemaTile(row.catalogName, style, onFocus, { onClick(row, index) }, requester, Modifier) {
+        val request = remember(context, widthPx, heightPx) {
+            { url: String -> cardArtRequest(context, url, widthPx, heightPx) }
+        }
+        CollectionPicture(pictures, request, Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().background(cinemaTint(index)))
+        Text(row.catalogName, style = TileName, color = Color.White, maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 8.dp, bottom = 8.dp))
+    }
 }

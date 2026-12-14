@@ -137,7 +137,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
+import com.nuvio.tv.ui.components.NuvioDialogWindow
 import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -226,6 +226,7 @@ fun PlayerScreen(
     onPlaybackEnded: ((nextVideoId: String?, nextSeason: Int?, nextEpisode: Int?, exitReason: PlayerExitReason?) -> Unit)? = null,
     onPlayRecommendation: (PostPlayRecommendation, manualSelection: Boolean) -> Unit = { _, _ -> },
     onOpenRecommendationDetails: (PostPlayRecommendation) -> Unit = {},
+    onResumeTitle: (com.nuvio.tv.domain.model.WatchProgress) -> Unit,
     onOpenPartyMedia: (PartyMedia) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -263,6 +264,8 @@ fun PlayerScreen(
     var skipButtonActuallyVisible by remember { mutableStateOf(false) }
     var restoreStreamInfoFocus by remember { mutableStateOf(false) }
     val cinemaStyle = LocalCinemaStyle.current
+    val controlsFadeMs = if (cinemaStyle) 300 else PLAYER_CONTROLS_FADE_DURATION_MS
+    val controlsFade = if (cinemaStyle) CinemaTokens.playerFade else tween<Float>(controlsFadeMs)
     val trackMenuWasOpen = remember { booleanArrayOf(false) }
     var focusPlayAfterMoreBack by remember { mutableStateOf(false) }
     var hideControlsAfterStreamInfo by remember { mutableStateOf(false) }
@@ -1248,7 +1251,7 @@ fun PlayerScreen(
                 LaunchedEffect(playerControlsVisible) {
                     controlsHideAnimationFinished = false
                     if (!playerControlsVisible) {
-                        delay(PLAYER_CONTROLS_FADE_DURATION_MS.toLong())
+                        delay(controlsFadeMs.toLong())
                         controlsHideAnimationFinished = true
                     }
                 }
@@ -1677,12 +1680,16 @@ fun PlayerScreen(
         // Controls overlay
         AnimatedVisibility(
             visible = playerControlsVisible,
-            enter = fadeIn(animationSpec = tween(PLAYER_CONTROLS_FADE_DURATION_MS)),
-            exit = fadeOut(animationSpec = tween(PLAYER_CONTROLS_FADE_DURATION_MS)),
+            enter = fadeIn(animationSpec = controlsFade),
+            exit = fadeOut(animationSpec = controlsFade),
             modifier = playerControlsDim
         ) {
             val context = LocalContext.current
             PlayerControlsOverlay(
+                onResumeTitle = { progress ->
+                    viewModel.stopAndRelease()
+                    onResumeTitle(progress)
+                },
                 uiState = uiState,
                 playerBadges = playerBadges,
                 viewModel = viewModel,
@@ -1941,6 +1948,18 @@ fun PlayerScreen(
             }
         }
 
+        // Keep the focus hierarchy inside the sheet while it rises over playback.
+        val sheetEnter = if (cinemaStyle) {
+            fadeIn(CinemaTokens.menuOpen) + slideInHorizontally(
+                tween(220, easing = CinemaTokens.easeOut)
+            ) { (it / 12).towardEnd(isRtl) }
+        } else slideInHorizontally(tween(220)) { it.towardEnd(isRtl) }
+        val sheetExit = if (cinemaStyle) {
+            fadeOut(CinemaTokens.menuClose) + slideOutHorizontally(
+                tween(200, easing = CinemaTokens.easeIn)
+            ) { (it / 12).towardEnd(isRtl) }
+        } else slideOutHorizontally(tween(220)) { it.towardEnd(isRtl) }
+
         // Episodes/streams side panel (slides in from right)
         AnimatedVisibility(
             visible = uiState.showEpisodesPanel && uiState.error == null &&
@@ -1960,17 +1979,12 @@ fun PlayerScreen(
         AnimatedVisibility(
             visible = uiState.showEpisodesPanel && uiState.error == null &&
                 !uiState.showEpisodeAutoPlayLoadingOverlay,
-            enter = slideInHorizontally(
-                animationSpec = tween(220),
-                initialOffsetX = { it.towardEnd(isRtl) }
-            ),
-            exit = slideOutHorizontally(
-                animationSpec = tween(220),
-                targetOffsetX = { it.towardEnd(isRtl) }
-            ),
+            enter = sheetEnter,
+            exit = sheetExit,
             modifier = playerControlsDim
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
+                com.nuvio.tv.ui.components.CinemaMenuScroll {
                 EpisodesSidePanel(
                     uiState = uiState,
                     episodesFocusRequester = episodesFocusRequester,
@@ -1987,6 +2001,7 @@ fun PlayerScreen(
                     onStreamSelected = { viewModel.onEvent(PlayerEvent.OnEpisodeStreamSelected(it)) },
                     modifier = Modifier.align(Alignment.CenterEnd)
                 )
+                }
             }
         }
 
@@ -2006,17 +2021,12 @@ fun PlayerScreen(
         // Sources panel (slides in from right)
         AnimatedVisibility(
             visible = uiState.showSourcesPanel && uiState.error == null,
-            enter = slideInHorizontally(
-                animationSpec = tween(220),
-                initialOffsetX = { it.towardEnd(isRtl) }
-            ),
-            exit = slideOutHorizontally(
-                animationSpec = tween(220),
-                targetOffsetX = { it.towardEnd(isRtl) }
-            ),
+            enter = sheetEnter,
+            exit = sheetExit,
             modifier = playerControlsDim
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
+                com.nuvio.tv.ui.components.CinemaMenuScroll {
                 StreamSourcesSidePanel(
                     uiState = uiState,
                     currentFilename = viewModel.playerStreamFilename(),
@@ -2034,6 +2044,7 @@ fun PlayerScreen(
                     onExpandStreams = { viewModel.controller.expandSourceFilteredStreamsIfNeeded() },
                     modifier = Modifier.align(Alignment.CenterEnd)
                 )
+                }
             }
         }
 
@@ -2892,6 +2903,7 @@ private fun PlayerView.setAssOverlayVisibility(visibility: Int) {
 
 @Composable
 private fun PlayerControlsOverlay(
+    onResumeTitle: (com.nuvio.tv.domain.model.WatchProgress) -> Unit,
     uiState: PlayerUiState,
     playerBadges: List<StreamBadge>,
     viewModel: PlayerViewModel,
@@ -3028,6 +3040,7 @@ private fun PlayerControlsOverlay(
                 hide = onHideControls
             )
             CinemaPlayerControls(
+                onResumeTitle = onResumeTitle,
                 uiState = uiState,
                 badges = playerBadges,
                 viewModel = viewModel,
@@ -4565,7 +4578,7 @@ private fun SpeedSelectionDialog(
         runCatching { speedFocusRequesters[selectedIndex].requestFocus() }
     }
 
-    Dialog(onDismissRequest = onDismiss) {
+    NuvioDialogWindow(onDismissRequest = onDismiss) {
         // The dialog is its own window, so the player's controls dim does not reach it.
         Box(
             modifier = Modifier
@@ -4621,7 +4634,7 @@ private fun DiscTitlesDialog(
         runCatching { focusRequesters[selectedIndex].requestFocus() }
     }
 
-    Dialog(onDismissRequest = onDismiss) {
+    NuvioDialogWindow(onDismissRequest = onDismiss) {
         Box(
             modifier = Modifier
                 .width(460.dp)
@@ -4732,7 +4745,7 @@ private fun MoreActionsDialog(
     onOpenInExternalPlayer: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    Dialog(onDismissRequest = onDismiss) {
+    NuvioDialogWindow(onDismissRequest = onDismiss) {
         Box(
             modifier = Modifier
                 .width(360.dp)

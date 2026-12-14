@@ -1,40 +1,54 @@
 <div align="center">
 
-  <img src="assets/brand/app_logo_wordmark.png" alt="Nuvio" width="300" />
+# Nuvio TV Cinema
 
-  <p>
-    A free, open-source media app for your phone, your desktop, and the TV you already own.
-    <br />
-    Bring your own sources. Nuvio turns them into a library with artwork, ratings, subtitles, and your place saved on every screen.
-  </p>
+An unofficial fork of [Nuvio TV](https://github.com/NuvioMedia/NuvioTV) with a cinema-style interface for Android TV.
 
-  [Website](https://nuvio.tv) · [GitHub releases](https://github.com/NuvioMedia/NuvioTV/releases/latest) · [Support Nuvio](https://nuvio.tv/support)
+[Download the latest APK](https://github.com/gadgetcue/NuvioTV-Cinema/releases/latest) · [Changelog](CHANGELOG.md)
 
 </div>
 
-## Get Nuvio TV
+## Screenshots
 
-- [Android TV on Google Play](https://play.google.com/store/apps/details?id=com.nuvio.app)
-- [Android TV APK](https://github.com/NuvioMedia/NuvioTV/releases/latest)
+| Home | Details |
+| --- | --- |
+| ![Home](docs/mockups/tv-home.png) | ![Details](docs/mockups/tv-detail.png) |
+| ![Sidebar](docs/mockups/tv-sidebar.png) | ![Search](docs/mockups/tv-search.png) |
+| ![Home rows](docs/mockups/tv-home-rows.png) | ![Settings](docs/mockups/tv-settings.png) |
+
+## What the fork adds
+
+- Cinema View: full-screen hero, glass surfaces and spring-based focus motion.
+- Redesigned detail, search, sources, settings and player screens.
+- Lighter drawing and a 64 MiB disk cache limit for low-memory TVs.
+
+Bring your own sources. The app ships with no content.
+
+## Install
+
+| APK | For |
+| --- | --- |
+| `armeabi-v7a-en-hi` | Smallest build. 32-bit TVs, English and Hindi only |
+| `armeabi-v7a` | 32-bit TVs, all languages |
+| `arm64-v8a` | 64-bit TVs, all languages |
+
+The package name is `com.nuvio.tv` and the builds are signed with this fork's own key. Uninstall any other app with that package name first. The in-app updater is off.
 
 ## Build from source
 
+Copy `local.example.properties` to `local.properties`, fill in your own values, then run:
+
 ```bash
-git clone https://github.com/NuvioMedia/NuvioTV.git
-cd NuvioTV
-./gradlew :app:assembleFullDebug
+./gradlew :app:assembleFullRelease
 ```
 
-Nuvio TV is built with Kotlin, Jetpack Compose, TV Material 3, and Media3. Development requires Android Studio, a JDK, and the Android SDK.
+## Credits
 
-## Fork notes
+- Cinema fork by [@gadgetcue](https://github.com/gadgetcue).
+- Nuvio TV and everything it is built on is the work of [NuvioMedia and its contributors](https://github.com/NuvioMedia/NuvioTV/graphs/contributors).
 
-This is an unofficial fork of [NuvioMedia/NuvioTV](https://github.com/NuvioMedia/NuvioTV). Nuvio and everything it is built on is the work of NuvioMedia and its contributors.
-
-The fork adds Cinema View, a home layout with a full-screen hero, frosted glass panels and spring-based focus motion. It also restyles the detail page and sidebar while Cinema View is selected; the original layouts are unchanged. It uses the package name `com.nuvio.tv.cinema`, so it installs next to the official app, and the in-app updater is turned off. Please report problems with this fork here, not to NuvioMedia.
-
-The fork is distributed under the same license as the original.
+Please report problems with this fork here, not to NuvioMedia.
 
 ## License
 
-[GNU General Public License v3.0](./LICENSE)
+[GNU General Public License v3.0](LICENSE), the same as the original.

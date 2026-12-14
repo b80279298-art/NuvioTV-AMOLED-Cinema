@@ -991,7 +991,7 @@ fun ContinueWatchingCard(
         LightweightBoxCard(
             onClick = onClick,
             shape = cwCardShape,
-            containerColor = Color.Transparent,
+            containerColor = com.nuvio.tv.ui.screens.home.cinema.CardBlank,
             cinemaScale = com.nuvio.tv.ui.screens.home.cinema.CinemaCardSize.CONTINUE_SCALE,
             modifier = modifier
                 .size(cardWidth, imageHeight)

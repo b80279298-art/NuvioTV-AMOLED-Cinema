@@ -256,7 +256,14 @@ internal fun CatalogRowSection(
             val targetItemKey = rowItemFocusKey(focusedItemIndex, targetItem)
             if (lastRequestedFocusItemKey == targetItemKey) return@LaunchedEffect
             val requester = itemFocusRequestersByKey.getOrPut(targetItemKey) { FocusRequester() }
-            if (!listState.isScrollInProgress) {
+            // The saved Cinema viewport may already contain the card at its original X.
+            if (cinemaKind != null && listState.layoutInfo.visibleItemsInfo.isEmpty()) {
+                withFrameNanos { }
+            }
+            val inPlace = cinemaKind != null && listState.layoutInfo.visibleItemsInfo.any {
+                it.index == focusedItemIndex
+            }
+            if (!inPlace && !listState.isScrollInProgress) {
                 runCatching { listState.scrollToItem(focusedItemIndex) }
             }
             var focused = false
@@ -390,7 +397,7 @@ internal fun CatalogRowSection(
         if (cinema && cinemaKind != com.nuvio.tv.ui.screens.home.cinema.CinemaRowKind.WIDE &&
             cinemaKind != com.nuvio.tv.ui.screens.home.cinema.CinemaRowKind.FEATURE
         ) {
-            CinemaPosterPrefetch(catalogRow.items, listState, posterCardStyle)
+            CinemaPosterPrefetch(catalogRow.items, listState, posterCardStyle, rowFocused)
         }
 
         CompositionLocalProvider(LocalBringIntoViewSpec provides horizontalBringIntoViewSpec) {
@@ -652,11 +659,11 @@ internal fun Modifier.rowTitleMotion(
     LaunchedEffect(focused, marginPx) {
         launch {
             androidx.compose.runtime.snapshotFlow { focused.value }
-                .collectLatest { bright.animateTo(if (it) 1f else 0f, CinemaTokens.cardLift) }
+                .collectLatest { bright.animateTo(if (it) 1f else 0f, CinemaTokens.cardFocus(it)) }
         }
         androidx.compose.runtime.snapshotFlow {
             focused.value && CinemaMenuAnchor.focusedLeft.floatValue < right.floatValue
-        }.collectLatest { rise.animateTo(if (it) 1f else 0f, CinemaTokens.cardLift) }
+        }.collectLatest { rise.animateTo(if (it) 1f else 0f, CinemaTokens.cardFocus(it)) }
     }
     return this
         .onSizeChanged { right.floatValue = marginPx + it.width }
@@ -682,14 +689,19 @@ private const val POSTER_PREFETCH_COUNT = 6
 private fun CinemaPosterPrefetch(
     items: List<MetaPreview>,
     listState: LazyListState,
-    posterCardStyle: PosterCardStyle
+    posterCardStyle: PosterCardStyle,
+    active: androidx.compose.runtime.State<Boolean>
 ) {
     if (LocalLandscapePosterMode.current) return
     val context = LocalContext.current
     val (widthPx, heightPx) = com.nuvio.tv.ui.screens.home.cinema.rememberPosterPixels(posterCardStyle)
     LaunchedEffect(items, listState, widthPx, heightPx) {
         val loader = SingletonImageLoader.get(context)
-        snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
+        val lean = com.nuvio.tv.ui.theme.CinemaDevice.isLowEnd(context)
+        snapshotFlow {
+            if (lean && (!active.value || listState.isScrollInProgress)) -1
+            else listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+        }
             .collectLatest { last ->
                 if (last < 0) return@collectLatest
                 delay(250)

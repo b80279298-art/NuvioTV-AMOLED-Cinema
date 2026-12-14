@@ -29,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.nuvio.tv.ui.util.dpadRepeatThrottle
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -53,6 +54,8 @@ import com.nuvio.tv.ui.components.CatalogRowSection
 import com.nuvio.tv.ui.components.LoadingIndicator
 import com.nuvio.tv.ui.components.PosterCardStyle
 import com.nuvio.tv.ui.components.posteroptions.PosterOptionsHost
+import com.nuvio.tv.domain.model.MetaPreview
+import com.nuvio.tv.ui.components.posteroptions.PosterOptionsController
 import com.nuvio.tv.ui.components.posteroptions.PosterOptionsViewModel
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import com.nuvio.tv.ui.theme.CinemaTokens
@@ -84,7 +87,22 @@ internal fun CinemaShelvesScreen(
     posterOptions: PosterOptionsViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val options by posterOptions.controller.state.collectAsStateWithLifecycle()
+    CinemaShelvesContent(state, posterCardStyle, onNavigateToDetail, onBackPress, posterOptions.controller, viewModel::load)
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun CinemaShelvesContent(
+    state: CinemaShelvesState,
+    posterCardStyle: PosterCardStyle,
+    onNavigateToDetail: (String, String, String) -> Unit,
+    onBackPress: () -> Unit,
+    posterOptions: PosterOptionsController,
+    onRetry: (() -> Unit)? = null,
+    isItemWatched: (MetaPreview) -> Boolean = { false },
+    onNearEnd: (() -> Unit)? = null
+) {
+    val options by posterOptions.state.collectAsStateWithLifecycle()
     val density = LocalDensity.current
     val listState = rememberLazyListState()
     var focusedRow by rememberSaveable { mutableIntStateOf(0) }
@@ -99,7 +117,7 @@ internal fun CinemaShelvesScreen(
     val spec = remember(density) {
         object : BringIntoViewSpec {
             @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
-            override val scrollAnimationSpec = CinemaTokens.rowScroll
+            override val scrollAnimationSpec = CinemaTokens.homeScroll
             override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
                 val centre = if (focusedRow == 0) FIRST_SHELF_CENTRE else cinemaRestingCentre(size / density.density)
                 val distance = offset + size / 2 - centre * density.density
@@ -117,7 +135,7 @@ internal fun CinemaShelvesScreen(
         CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = shown.value },
+                modifier = Modifier.fillMaxSize().dpadRepeatThrottle().graphicsLayer { alpha = shown.value },
                 contentPadding = PaddingValues(bottom = 120.dp)
             ) {
                 item(key = "header", contentType = "header") {
@@ -125,7 +143,7 @@ internal fun CinemaShelvesScreen(
                 }
                 itemsIndexed(
                     state.rows,
-                    key = { _, row -> "${row.addonBaseUrl.hashCode()}:${row.apiType}:${row.catalogId}" },
+                    key = { index, row -> "${row.addonBaseUrl.hashCode()}:${row.apiType}:${row.catalogId}:${if (onNearEnd != null) index else 0}" },
                     contentType = { _, _ -> "shelf" }
                 ) { index, row ->
                     val numbered = index == 0
@@ -136,6 +154,7 @@ internal fun CinemaShelvesScreen(
                         cinemaKind = if (numbered) CinemaRowKind.NUMBERED else CinemaRowKind.GROWING,
                         posterCardStyle = posterCardStyle,
                         showSeeAll = false,
+                        isItemWatched = isItemWatched,
                         showAddonName = false,
                         modifier = Modifier.padding(bottom = CinemaRowGap).onFocusChanged { if (it.hasFocus) focusedRow = index },
                         focusedItemIndex = if (restoreHere) focusedItem.coerceIn(0, items.items.lastIndex) else -1,
@@ -143,8 +162,9 @@ internal fun CinemaShelvesScreen(
                         onItemFocused = {
                             focusedItem = it
                             restoring = false
+                            if (index == state.rows.lastIndex && it >= items.items.size - 6) onNearEnd?.invoke()
                         },
-                        onItemLongPress = { item, source -> posterOptions.controller.show(item, source) },
+                        onItemLongPress = { item, source -> posterOptions.show(item, source) },
                         onItemClick = onNavigateToDetail
                     )
                 }
@@ -156,7 +176,6 @@ internal fun CinemaShelvesScreen(
                 if (state.loading) {
                     LoadingIndicator()
                 } else {
-                    LaunchedEffect(Unit) { runCatching { entry.requestFocusAfterFrames() } }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(state.title, style = cinemaText(17f, 22f, FontWeight.Bold), color = Color.White)
                         Text(
@@ -166,16 +185,19 @@ internal fun CinemaShelvesScreen(
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(top = 6.dp, bottom = 17.dp)
                         )
-                        com.nuvio.tv.ui.screens.stream.SourcePill(
-                            onClick = { viewModel.load() },
-                            inset = 18.dp,
-                            modifier = Modifier.focusRequester(entry)
-                        ) { ink ->
-                            Text(
-                                stringResource(R.string.cinema_search_retry),
-                                style = cinemaText(12f, 16f, FontWeight.SemiBold),
-                                color = ink
-                            )
+                        if (onRetry != null) {
+                            LaunchedEffect(Unit) { runCatching { entry.requestFocusAfterFrames() } }
+                            com.nuvio.tv.ui.screens.stream.SourcePill(
+                                onClick = onRetry,
+                                inset = 18.dp,
+                                modifier = Modifier.focusRequester(entry)
+                            ) { ink ->
+                                Text(
+                                    stringResource(R.string.cinema_search_retry),
+                                    style = cinemaText(12f, 16f, FontWeight.SemiBold),
+                                    color = ink
+                                )
+                            }
                         }
                     }
                 }
@@ -183,7 +205,7 @@ internal fun CinemaShelvesScreen(
         }
         PosterOptionsHost(
             state = options,
-            controller = posterOptions.controller,
+            controller = posterOptions,
             onNavigateToDetail = { id, type, source -> onNavigateToDetail(id, type, source) }
         )
     }
@@ -193,24 +215,23 @@ internal fun CinemaShelvesScreen(
 private fun ShelvesHeader(state: CinemaShelvesState, page: Color) {
     val context = LocalContext.current
     val density = LocalDensity.current
-    val picture = remember(state.rows.firstOrNull()) {
-        state.rows.firstOrNull()?.items?.firstNotNullOfOrNull { it.backdropUrl?.takeIf(String::isNotBlank) }
+    val pictures = remember(state.rows.firstOrNull()) {
+        collectionPictures(state.rows.firstOrNull()?.items.orEmpty(), wide = true)
     }
     val wash = cinemaTint(state.colour)
     val fade = remember(page) { Brush.verticalGradient(0.35f to Color.Transparent, 1f to page) }
     Box(Modifier.fillMaxWidth().height(HeaderHeight)) {
-        val request = remember(picture, density) {
-            picture?.let {
+        val request = remember(context, density) {
+            { url: String ->
                 with(density) {
-                    coil3.request.ImageRequest.Builder(context).data(it).size(960.dp.roundToPx() / 2, HeaderHeight.roundToPx()).build()
+                    coil3.request.ImageRequest.Builder(context).data(url)
+                        .size(960.dp.roundToPx() / 2, HeaderHeight.roundToPx()).build()
                 }
             }
         }
-        AsyncImage(
-            model = request,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            alignment = Alignment.TopCenter,
+        CollectionPicture(
+            pictures = pictures,
+            request = request,
             modifier = Modifier.fillMaxSize().drawWithContent {
                 drawContent()
                 drawRect(wash, alpha = 0.8f)

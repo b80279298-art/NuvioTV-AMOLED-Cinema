@@ -70,12 +70,14 @@
 
 # ── ExoPlayer / Media3 ────────────────────────────────────────────────────────
 -dontwarn androidx.media3.**
--keep class androidx.media3.** { *; }
--keep interface androidx.media3.** { *; }
+# Retain native and reflective playback APIs. Allow unused UI/effect implementations
+# to be stripped from the TV app, which draws controls in Compose.
+-keep class !androidx.media3.ui.**,!androidx.media3.effect.**,androidx.media3.** { *; }
+-keep interface !androidx.media3.ui.**,!androidx.media3.effect.**,androidx.media3.** { *; }
 -keep class androidx.media.** { *; }
 -keep class androidx.media3.decoder.** { *; }
 -keep class androidx.media3.exoplayer.** { *; }
--keep class androidx.media3.ui.** { *; }
+-keep,allowshrinking,allowoptimization class androidx.media3.ui.** { *; }
 -keep class com.google.android.exoplayer2.** { *; }
 -keep interface com.google.android.exoplayer2.** { *; }
 -keep class com.google.android.exoplayer2.ext.** { *; }
@@ -94,7 +96,10 @@
 
 # ── Supabase / Ktor / Kotlinx Serialization ───────────────────────────────────
 -keep class io.github.jan.supabase.** { *; }
--keep class io.ktor.** { *; }
+# Ktor ships its own consumer rules. Preserve engine providers discovered through
+# ServiceLoader and names of used APIs, but discard unused clients and utilities.
+-keep class * implements io.ktor.client.HttpClientEngineContainer { *; }
+-keep,allowshrinking,allowoptimization class io.ktor.** { *; }
 -dontwarn io.ktor.**
 -keep class com.nuvio.tv.data.remote.supabase.** { *; }
 # Keep @Serializable classes and their generated serializers

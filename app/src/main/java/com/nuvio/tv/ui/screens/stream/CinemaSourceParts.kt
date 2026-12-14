@@ -206,6 +206,7 @@ internal fun SourceRow(
     onFocus: (CinemaSource) -> Unit,
     onClick: () -> Unit,
     onSide: (Int) -> Unit,
+    onVertical: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -228,10 +229,25 @@ internal fun SourceRow(
                 val side = when (native.keyCode) {
                     KeyEvent.KEYCODE_DPAD_LEFT -> -1
                     KeyEvent.KEYCODE_DPAD_RIGHT -> 1
-                    else -> return@onPreviewKeyEvent false
+                    else -> null
                 }
-                if (native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0) onSide(side)
-                true
+                val vertical = when (native.keyCode) {
+                    KeyEvent.KEYCODE_DPAD_UP -> -1
+                    KeyEvent.KEYCODE_DPAD_DOWN -> 1
+                    else -> null
+                }
+                if (native.action != KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
+                when {
+                    side != null -> {
+                        if (native.repeatCount == 0) onSide(side)
+                        true
+                    }
+                    vertical != null -> {
+                        onVertical(vertical)
+                        true
+                    }
+                    else -> false
+                }
             }
     ) {
         Row(

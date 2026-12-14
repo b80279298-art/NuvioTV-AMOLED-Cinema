@@ -122,7 +122,7 @@ fun MoreLikeThisSection(
     }
 
     val cinema = cinemaTitle != null
-    val cinemaKind = remember(items) { cinemaRelatedKind(items) }
+    val cinemaKind = com.nuvio.tv.ui.screens.home.cinema.CinemaRowKind.GROWING
     val page: @Composable (@Composable () -> Unit) -> Unit = { rows ->
         if (cinemaTitle != null) {
             CinemaDetailRow(cinemaTitle, cinemaFirst) { rows() }
@@ -184,7 +184,7 @@ fun MoreLikeThisSection(
                     if (cinema) {
                         com.nuvio.tv.ui.screens.home.cinema.CinemaCatalogCard(
                             item = remember(item, cinemaKind) {
-                                if (cinemaKind == com.nuvio.tv.ui.screens.home.cinema.CinemaRowKind.GROWING) item.asPoster() else item
+                                item.asPoster()
                             },
                             kind = cinemaKind,
                             rank = 0,

@@ -71,7 +71,7 @@ class CatalogRepositoryImpl(
         private const val TAG = "CatalogRepository"
         private const val PREFETCH_TTL_MS = 30_000L
         private const val IN_FLIGHT_PREFETCH_MAX_AGE_MS = PREFETCH_TTL_MS * 2L
-        private const val MAX_PREFETCH_CONCURRENCY = 3
+        private const val MAX_PREFETCH_CONCURRENCY = 5
     }
 
     private class PrefetchedCatalogEntry(

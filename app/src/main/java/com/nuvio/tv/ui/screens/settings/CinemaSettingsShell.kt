@@ -4,10 +4,10 @@ package com.nuvio.tv.ui.screens.settings
 
 import com.nuvio.tv.ui.theme.CinemaGlyphs
 
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -69,7 +69,6 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.State
 import androidx.compose.ui.text.TextStyle
 import com.nuvio.tv.ui.theme.CinemaIcons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -93,7 +92,7 @@ internal val LocalSettingsHelp = staticCompositionLocalOf<MutableState<String?>?
 /** Half the height of a one-line row, so short rows are pills and tall ones keep the same corner. */
 internal val CinemaRowShape = RoundedCornerShape(17.dp)
 internal val CinemaRowHeight = 34.dp
-private val PageEase = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
+private val PageEase = CinemaTokens.easeOut
 private val ListTop = 95.dp
 
 /**
@@ -124,23 +123,25 @@ internal fun CinemaSettingsShell(
     Box(Modifier.fillMaxSize()) {
         CinemaSettingsPicture(
             section = sections.firstOrNull { it.category == (openCategory ?: focusedCategory) },
-            help = help,
+            help = if (openCategory == null) categoryHelp(focusedCategory) else help.value,
             modifier = Modifier.padding(start = 40.dp).width(450.dp).fillMaxHeight()
         )
         AnimatedContent(
             targetState = openCategory,
             modifier = Modifier.fillMaxSize(),
             transitionSpec = {
-                fadeIn(tween(280, delayMillis = 40)).togetherWith(fadeOut(tween(240)))
+                androidx.compose.animation.EnterTransition.None.togetherWith(androidx.compose.animation.ExitTransition.None)
             },
             label = "cinemaSettingsPage"
         ) { category ->
             // The two lists pass each other sideways while the heading only fades.
-            val travel = with(LocalDensity.current) { 60.dp.roundToPx() }
+            val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
             val side = if (category == null) -1 else 1
             val slide = Modifier.animateEnterExit(
-                enter = slideInHorizontally(tween(330, easing = PageEase)) { side * travel },
-                exit = slideOutHorizontally(tween(330, easing = PageEase)) { side * travel }
+                enter = fadeIn(tween(400, easing = PageEase)) +
+                    slideInHorizontally(tween(400, easing = PageEase)) { side * direction * it / 5 },
+                exit = fadeOut(tween(400, easing = PageEase)) +
+                    slideOutHorizontally(tween(400, easing = PageEase)) { side * direction * it / 5 }
             )
             Box(Modifier.fillMaxSize()) {
                 if (category == null) {
@@ -156,6 +157,20 @@ internal fun CinemaSettingsShell(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         items(sections, key = { it.category }) { section ->
+                            val group = when (section.category) {
+                                SettingsCategory.APPEARANCE -> R.string.cinema_settings_watching
+                                SettingsCategory.INTEGRATION -> R.string.cinema_settings_general
+                                else -> null
+                            }
+                            if (group != null) {
+                                Text(
+                                    text = stringResource(group).uppercase(),
+                                    modifier = Modifier.padding(start = 12.dp, top = 18.dp, bottom = 4.dp),
+                                    color = CinemaTokens.TextSecondary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                             CinemaSettingsRow(
                                 section = section,
                                 modifier = rowFocusRequesters[section.category]
@@ -186,7 +201,10 @@ internal fun CinemaSettingsShell(
                         color = Color.White.copy(alpha = 0.5f),
                         textAlign = TextAlign.Center,
                         maxLines = 1,
-                        modifier = Modifier.fillMaxWidth().padding(top = 35.dp)
+                        modifier = Modifier.fillMaxWidth().padding(top = 35.dp).animateEnterExit(
+                            enter = fadeIn(tween(250, easing = PageEase)),
+                            exit = fadeOut(tween(250, easing = PageEase))
+                        )
                     )
                 }
             }
@@ -235,6 +253,22 @@ private fun CinemaSettingsRow(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
+            val value = when (section.category) {
+                SettingsCategory.LAYOUT -> stringResource(R.string.layout_cinema)
+                SettingsCategory.ABOUT -> com.nuvio.tv.BuildConfig.VERSION_NAME
+                else -> null
+            }
+            if (value != null) {
+                Text(
+                    text = value,
+                    color = NuvioTheme.colors.TextSecondary,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(0.42f),
+                    textAlign = TextAlign.End
+                )
+            }
             Icon(
                 imageVector = CinemaGlyphs.ChevronRight,
                 contentDescription = null,
@@ -246,9 +280,28 @@ private fun CinemaSettingsRow(
 }
 
 @Composable
+private fun categoryHelp(category: SettingsCategory): String = stringResource(
+    when (category) {
+        SettingsCategory.ACCOUNT -> R.string.settings_account_section_subtitle
+        SettingsCategory.PROFILES -> R.string.cinema_settings_profiles_help
+        SettingsCategory.WATCH_PARTY -> R.string.cinema_settings_party_help
+        SettingsCategory.APPEARANCE -> R.string.appearance_subtitle
+        SettingsCategory.LAYOUT -> R.string.layout_subtitle
+        SettingsCategory.CONTENT_DISCOVERY -> R.string.settings_content_discovery_subtitle
+        SettingsCategory.PLAYBACK -> R.string.playback_subtitle
+        SettingsCategory.INTEGRATION -> R.string.settings_integrations_section_subtitle
+        SettingsCategory.TRACKING -> R.string.settings_tracking_description
+        SettingsCategory.ADVANCED -> R.string.settings_advanced_subtitle
+        SettingsCategory.ABOUT -> R.string.about_subtitle
+        SettingsCategory.DEBUG -> R.string.settings_debug
+        SettingsCategory.EXPERIENCE -> R.string.experience_mode_choose_subtitle
+    }
+)
+
+@Composable
 private fun CinemaSettingsPicture(
     section: SettingsSectionSpec?,
-    help: State<String?>,
+    help: String?,
     modifier: Modifier
 ) {
     Box(modifier) {
@@ -269,7 +322,7 @@ private fun CinemaSettingsPicture(
         }
         // The last text stays while it fades, so it does not blink out on the way to the next row.
         Crossfade(
-            targetState = help.value,
+            targetState = help,
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 418.dp).fillMaxWidth(),
             animationSpec = tween(180),
             label = "settingsHelp"

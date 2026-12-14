@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.domain.model.Addon
+import com.nuvio.tv.domain.model.enabledAddons
 import com.nuvio.tv.domain.model.CatalogDescriptor
 import com.nuvio.tv.domain.model.CatalogRow
 import com.nuvio.tv.domain.repository.AddonRepository
@@ -68,6 +69,11 @@ internal class CinemaShelvesViewModel @Inject constructor(
                 val addon = addons.firstOrNull { it.baseUrl.hashCode().toString() == value }
                 _state.update { it.copy(logo = addon?.logo, title = addon?.displayName ?: it.title) }
                 addon?.catalogs.orEmpty().mapNotNull { shelf(addon ?: return@mapNotNull null, it, null) }
+            } else if (kind == KIND_MOVIES) {
+                addons.enabledAddons().flatMap { addon ->
+                    addon.catalogs.filter { it.apiType.equals("movie", ignoreCase = true) }
+                        .mapNotNull { shelf(addon, it, null) }
+                }
             } else {
                 addons.flatMap { addon -> addon.catalogs.mapNotNull { shelf(addon, it, value) } }
             }.take(MAX_SHELVES)
@@ -122,6 +128,7 @@ internal class CinemaShelvesViewModel @Inject constructor(
     }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
 
     companion object {
+        const val KIND_MOVIES = "movies"
         const val KIND_GENRE = "genre"
         const val KIND_ADDON = "addon"
         private const val MAX_SHELVES = 14

@@ -50,9 +50,16 @@ internal fun CinemaAvatarPicker(profile: CinemaProfile, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val presets = remember(context) { AvatarPresets.catalog(context) }
     val initialLabel = stringResource(R.string.avatar_preset_initial)
-    // The first choice is no picture at all: the profile's initial on its colour.
-    val choices = remember(presets) { listOf(null) + presets }
-    val selectedIndex = choices.indexOfFirst { it?.id == profile.avatarId }
+    val defaultLabel = stringResource(R.string.sidebar_default_photo)
+    data class Choice(val id: String?, val displayName: String, val imageUrl: String?)
+    val choices = buildList {
+        add(Choice(null, defaultLabel, profile.defaultImage))
+        if (profile.defaultImage != null || profile.avatarId == "initial") {
+            add(Choice("initial", initialLabel, null))
+        }
+        presets.forEach { add(Choice(it.id, it.displayName, it.imageUrl)) }
+    }
+    val selectedIndex = choices.indexOfFirst { it.id == profile.avatarId }
     val entryIndex = selectedIndex.coerceAtLeast(0)
     val entry = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { entry.requestFocus() } }
@@ -69,13 +76,13 @@ internal fun CinemaAvatarPicker(profile: CinemaProfile, onDismiss: () -> Unit) {
                     row.forEachIndexed { column, choice ->
                         val index = rowIndex * COLUMNS + column
                         PresetCircle(
-                            label = choice?.displayName ?: initialLabel,
+                            label = choice.displayName,
                             profile = profile,
-                            imageUrl = choice?.imageUrl,
+                            imageUrl = choice.imageUrl,
                             selected = index == selectedIndex,
                             modifier = if (index == entryIndex) Modifier.focusRequester(entry) else Modifier,
                             onClick = {
-                                profile.onChooseAvatar(choice?.id)
+                                profile.onChooseAvatar(choice.id)
                                 onDismiss()
                             }
                         )

@@ -30,6 +30,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import com.nuvio.tv.ui.theme.CinemaTokens
+import com.nuvio.tv.ui.theme.LocalCinemaStyle
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -91,6 +93,9 @@ internal fun StreamItem(
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
+    val cinema = LocalCinemaStyle.current
+    var highlighted by remember { mutableStateOf(false) }
+    val darkInk = cinema && highlighted
     val unknownStreamLabel = stringResource(R.string.stream_unknown)
     val streamName = remember(stream, unknownStreamLabel) { stream.getDisplayNameOrNull() ?: unknownStreamLabel }
     val streamDescription = remember(stream) { stream.getDisplayDescription() }
@@ -117,6 +122,7 @@ internal fun StreamItem(
             .fillMaxWidth()
             .then(if (focusRequester != null && requestInitialFocus) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged {
+                highlighted = it.isFocused
                 onFocusChanged?.invoke(it.isFocused)
             }
             .then(if (onUpKey != null) Modifier.onKeyEvent { event ->
@@ -126,11 +132,13 @@ internal fun StreamItem(
                 } else false
             } else Modifier),
         colors = CardDefaults.colors(
-            containerColor = NuvioTheme.colors.BackgroundElevated,
-            focusedContainerColor = NuvioTheme.colors.BackgroundElevated
+            containerColor = if (cinema) {
+                if (isCurrentStream) CinemaTokens.GlassFillStrong else Color.Transparent
+            } else NuvioTheme.colors.BackgroundElevated,
+            focusedContainerColor = if (cinema) CinemaTokens.GlassFocused else NuvioTheme.colors.BackgroundElevated
         ),
-        shape = CardDefaults.shape(shape = RoundedCornerShape(NuvioTheme.radii.md)),
-        border = CardDefaults.border(
+        shape = CardDefaults.shape(shape = RoundedCornerShape(if (cinema) 18.dp else NuvioTheme.radii.md)),
+        border = if (cinema) CardDefaults.border(border = Border.None, focusedBorder = Border.None) else CardDefaults.border(
             border = Border(
                 border = BorderStroke(
                     NuvioTheme.spacing.hairline,
@@ -143,7 +151,7 @@ internal fun StreamItem(
                 shape = RoundedCornerShape(NuvioTheme.radii.md)
             )
         ),
-        scale = CardDefaults.scale(focusedScale = 1.04f)
+        scale = CardDefaults.scale(focusedScale = if (cinema) 1.01f else 1.04f)
     ) {
         Row(
             modifier = Modifier
@@ -176,7 +184,8 @@ internal fun StreamItem(
                             style = MaterialTheme.typography.titleMedium.copy(
                                 textDirection = streamName.contentTextDirection()
                             ),
-                            color = NuvioTheme.colors.TextPrimary
+                            modifier = Modifier.weight(1f, fill = false),
+                            color = if (darkInk) CinemaTokens.TextOnLight else NuvioTheme.colors.TextPrimary
                         )
 
                         if (isCurrentStream) {
@@ -189,7 +198,7 @@ internal fun StreamItem(
                                 Text(
                                     text = stringResource(R.string.sources_playing),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = NuvioTheme.colors.Primary
+                                    color = if (darkInk) CinemaTokens.TextOnLight else NuvioTheme.colors.Primary
                                 )
                             }
                         }
@@ -204,7 +213,7 @@ internal fun StreamItem(
                             style = MaterialTheme.typography.bodySmall.copy(
                                 textDirection = description.contentTextDirection()
                             ),
-                            color = NuvioTheme.extendedColors.textSecondary
+                            color = if (darkInk) CinemaTokens.TextOnLight.copy(alpha = 0.78f) else NuvioTheme.extendedColors.textSecondary
                         )
                     }
                 }
@@ -243,7 +252,7 @@ internal fun StreamItem(
                         style = MaterialTheme.typography.labelSmall.copy(
                             textDirection = stream.addonName.contentTextDirection()
                         ),
-                        color = NuvioTheme.extendedColors.textTertiary,
+                        color = if (darkInk) CinemaTokens.TextOnLight.copy(alpha = 0.65f) else NuvioTheme.extendedColors.textTertiary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

@@ -68,7 +68,6 @@ import com.nuvio.tv.ui.util.localizeEpisodeTitle
 import java.util.Locale
 
 private val EpisodeShape = RoundedCornerShape(10.dp)
-private val EpisodeTextShape = RoundedCornerShape(12.dp)
 private val TimeStyle = cinemaText(10.5f, 13f)
 private val TimeShade = Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.6f))
 
@@ -123,7 +122,7 @@ internal fun CinemaEpisode(
         LightweightBoxCard(
             onClick = onPlay,
             shape = EpisodeShape,
-            containerColor = Color.Transparent,
+            containerColor = com.nuvio.tv.ui.screens.home.cinema.CardBlank,
             cinemaScale = 1.1f,
             modifier = Modifier
                 .size(CinemaDetailSize.EpisodeWidth, CinemaDetailSize.EpisodeHeight)
@@ -170,41 +169,43 @@ internal fun CinemaEpisode(
                 }
             }
         }
-        LightweightBoxCard(
-            onClick = onOptions,
-            shape = EpisodeTextShape,
-            containerColor = when {
-                textFocused -> Color.White.copy(alpha = 0.3f)
-                pictureFocused -> Color.White.copy(alpha = 0.1f)
-                else -> Color.Transparent
-            },
-            cinemaScale = 1.09f,
-            modifier = Modifier
-                .padding(top = 11.dp)
-                .size(CinemaDetailSize.EpisodeWidth, CinemaDetailSize.EpisodeTextHeight)
-                .onFocusChanged {
-                    textFocused = it.isFocused
-                    if (it.isFocused) onFocused()
+        // Keep the row height fixed. Only the actual description moves and
+        // highlights, with clearance for the zoomed image or the zoomed text.
+        val active = pictureFocused || textFocused
+        val separation = animateFloatAsState(
+            if (active) 9f else 0f, CinemaTokens.cardFocus(active), label = "episodeSeparation"
+        )
+        Box(Modifier.size(CinemaDetailSize.EpisodeWidth, CinemaDetailSize.EpisodeTextHeight + 11.dp)) {
+            CinemaTextPanel(
+                onClick = onOptions,
+                episode = true,
+                modifier = Modifier
+                    .graphicsLayer { translationY = (2f + separation.value).dp.toPx() }
+                    .fillMaxWidth()
+                    .onFocusChanged {
+                        textFocused = it.isFocused
+                        if (it.isFocused) onFocused()
+                    }
+                    .focusProperties { canFocus = focusEnabled }
+            ) {
+                val ink = Color.White.copy(alpha = if (textFocused) 0.78f else 0.5f)
+                Column(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 7.dp)) {
+                    Text(label.uppercase(Locale.getDefault()), style = EpisodeNumber, color = ink, maxLines = 1)
+                    Text(
+                        title, style = EpisodeTitle, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        episode.overview?.trim().orEmpty(), style = EpisodeText, color = ink,
+                        maxLines = 3, overflow = TextOverflow.Ellipsis
+                    )
+                    val line = remember(episode.released, rating) {
+                        listOfNotNull(
+                            episode.released?.let(::cinemaDate),
+                            rating?.takeIf { it > 0 }?.let { "IMDb " + String.format(Locale.getDefault(), "%.1f", it) }
+                        ).joinToString(" · ")
+                    }
+                    if (line.isNotEmpty()) Text(line, style = EpisodeNumber, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                .focusProperties { canFocus = focusEnabled }
-        ) {
-            val ink = Color.White.copy(alpha = if (textFocused) 0.78f else 0.5f)
-            Column(Modifier.fillMaxSize().padding(horizontal = 9.dp, vertical = 7.dp)) {
-                Text(label.uppercase(Locale.getDefault()), style = EpisodeNumber, color = ink, maxLines = 1)
-                Text(
-                    title, style = EpisodeTitle, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    episode.overview?.trim().orEmpty(), style = EpisodeText, color = ink,
-                    maxLines = 3, overflow = TextOverflow.Ellipsis
-                )
-                val line = remember(episode.released, rating) {
-                    listOfNotNull(
-                        episode.released?.let(::cinemaDate),
-                        rating?.takeIf { it > 0 }?.let { "IMDb " + String.format(Locale.getDefault(), "%.1f", it) }
-                    ).joinToString(" · ")
-                }
-                if (line.isNotEmpty()) Text(line, style = EpisodeNumber, color = ink, maxLines = 1)
             }
         }
     }
@@ -249,7 +250,7 @@ internal fun CinemaTrailer(
     LightweightBoxCard(
         onClick = onClick,
         shape = EpisodeShape,
-        containerColor = Color.Transparent,
+        containerColor = com.nuvio.tv.ui.screens.home.cinema.CardBlank,
         cinemaScale = 1.1f,
         modifier = Modifier
             .size(CinemaDetailSize.EpisodeWidth, CinemaDetailSize.TrailerHeight)
@@ -342,10 +343,6 @@ internal val CinemaDetailPoster = PosterCardStyle(
     focusedBorderWidth = 0.dp,
     focusedScale = 1f
 )
-
-/** Related titles come with a wide picture first; show the poster when there is one for the row. */
-internal fun cinemaRelatedKind(items: List<MetaPreview>): CinemaRowKind =
-    if (items.count { !it.rawPosterUrl.isNullOrBlank() } * 2 >= items.size) CinemaRowKind.GROWING else CinemaRowKind.WIDE
 
 internal fun MetaPreview.asPoster(): MetaPreview =
     if (rawPosterUrl.isNullOrBlank()) this else copy(poster = rawPosterUrl, posterShape = PosterShape.POSTER)

@@ -987,4 +987,9 @@
     <string name="update_ignore">नज़रअंदाज़ करें</string>
     <string name="playback_player_auto">ऑटो (सामग्री के लिए सर्वश्रेष्ठ)</string>
     <string name="playback_player_auto_desc">ExoPlayer मूवीज़ और टीवी शोज़ के लिए · MPV एनीमे के लिए</string>
+    <string name="player_tray_info">जानकारी</string>
+    <string name="player_tray_insight">InSight</string>
+    <string name="player_tray_cast">कलाकार</string>
+    <string name="player_tray_no_cast">इस शीर्षक के कलाकारों की जानकारी उपलब्ध नहीं है।</string>
+    <string name="player_tray_empty">जारी रखने के लिए कोई अन्य शीर्षक नहीं है।</string>
 </resources>

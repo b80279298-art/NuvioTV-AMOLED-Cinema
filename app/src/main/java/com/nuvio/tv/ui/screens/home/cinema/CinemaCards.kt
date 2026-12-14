@@ -26,13 +26,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -131,14 +135,55 @@ private val GrownShade = Brush.verticalGradient(
     0.45f to Color.Black.copy(alpha = 0.35f),
     1f to Color.Black.copy(alpha = 0.78f)
 )
-private val RankStyle = TextStyle(
-    brush = Brush.verticalGradient(0.35f to Color.White, 1f to Color.White.copy(alpha = 0.35f)),
-    fontFamily = InterFamily,
-    fontSize = 40.sp,
-    lineHeight = 40.sp,
-    letterSpacing = (-1.5).sp,
-    fontWeight = FontWeight.ExtraBold
-)
+/** The number sits over a shaded corner. Its lower half picks up the artwork beneath it. */
+@Composable
+private fun BoxScope.PosterRank(rank: Int) {
+    val density = LocalDensity.current
+    val style = remember(density) {
+        with(density) {
+            TextStyle(
+                brush = Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = 0.9f),
+                    0.5f to Color.White.copy(alpha = 0.9f),
+                    1f to Color.White.copy(alpha = 0.12f)
+                ),
+                fontFamily = InterFamily,
+                fontSize = 38.sp,
+                lineHeight = 48.sp,
+                fontWeight = FontWeight.Bold,
+                shadow = Shadow(Color.Black.copy(alpha = 0.20f), Offset(0f, 3.dp.toPx()), 6.dp.toPx())
+            )
+        }
+    }
+    Box(Modifier.fillMaxWidth().height(94.dp).drawWithCache {
+        val shade = android.graphics.RadialGradient(
+            0.06921f, 0.04614f, 0.57697f,
+            intArrayOf(0x66000000, 0x3D000000, 0x33000000, 0x1A000000, 0x05000000, 0),
+            floatArrayOf(0f, 0.20275f, 0.39889f, 0.59841f, 0.79883f, 1f),
+            android.graphics.Shader.TileMode.CLAMP
+        )
+        val matrix = android.graphics.Matrix()
+        matrix.setValues(floatArrayOf(
+            0.46915f, -1.88563f, 0.124f,
+            0.58877f, 0.66786f, -0.025f,
+            0f, 0f, 1f
+        ))
+        matrix.postScale(size.width, size.height)
+        if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) {
+            matrix.postScale(-1f, 1f, size.width / 2f, 0f)
+        }
+        shade.setLocalMatrix(matrix)
+        val paint = android.graphics.Paint().apply { shader = shade }
+        onDrawBehind { drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, paint) }
+    })
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    Text(
+        text = remember(rank, locale) { java.text.NumberFormat.getIntegerInstance(locale).format(rank) },
+        style = style,
+        maxLines = 1,
+        modifier = Modifier.align(Alignment.TopStart).padding(horizontal = 10.dp)
+    )
+}
 
 /** A held Select (or Menu) opens the options; the release after it is not a click. */
 @Composable
@@ -213,7 +258,10 @@ internal fun CinemaCatalogCard(
             modifier = modifier
         )
         else -> PosterCard(
-            item, kind, rank, posterStyle, placeholder, isWatched, onFocus, onClick, onHold, focusRequester, modifier
+            if (item.posterShape == com.nuvio.tv.domain.model.PosterShape.LANDSCAPE && !item.rawPosterUrl.isNullOrBlank()) {
+                item.copy(poster = item.rawPosterUrl, posterShape = com.nuvio.tv.domain.model.PosterShape.POSTER)
+            } else item,
+            kind, rank, posterStyle, placeholder, isWatched, onFocus, onClick, onHold, focusRequester, modifier
         )
     }
 }
@@ -235,7 +283,8 @@ private fun PosterCard(
     var focused by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val grows = kind == CinemaRowKind.GROWING
-    val growth = animateFloatAsState(if (grows && focused) 1f else 0f, CinemaTokens.cardLift, label = "posterGrowth")
+    val resizeOnFocus = grows && !com.nuvio.tv.ui.theme.CinemaDevice.isLowEnd(context)
+    val growth = animateFloatAsState(if (grows && focused) 1f else 0f, CinemaTokens.cardFocus(grows && focused), label = "posterGrowth")
     val (widthPx, heightPx) = rememberPosterPixels(style)
     val revision = rememberImageRevalidationKey(item.poster)
     val request = remember(item.poster, widthPx, heightPx, revision) {
@@ -246,10 +295,10 @@ private fun PosterCard(
         LightweightBoxCard(
             onClick = onClick,
             shape = shape,
-            containerColor = Color.Transparent,
+            containerColor = CardBlank,
             cinemaScale = CinemaCardSize.POSTER_SCALE,
             modifier = Modifier
-                .then(if (grows) Modifier.growTaller(growth) else Modifier.fillMaxSize())
+                .then(if (resizeOnFocus) Modifier.growTaller(growth) else Modifier.fillMaxSize())
                 .onFocusChanged {
                     if (focused != it.isFocused) {
                         focused = it.isFocused
@@ -261,14 +310,29 @@ private fun PosterCard(
         ) {
             CardPicture(request.takeUnless { placeholder || item.poster.isNullOrBlank() }, item.name)
             when (kind) {
-                CinemaRowKind.NUMBERED ->
-                    // Apple's Top 10 posters carry only the rank over clean art, no genre
-                    // word; a caption bar here covered the poster's own title (bug 5).
-                    Text(
-                        text = rank.toString(),
-                        style = RankStyle,
-                        modifier = Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 4.dp)
-                    )
+                CinemaRowKind.NUMBERED -> {
+                    PosterRank(rank)
+                    if (!placeholder) {
+                        val genre = remember(item, context) {
+                            item.genres.firstOrNull()?.let { localizedGenreLabel(context, it) }.orEmpty()
+                        }
+                        if (genre.isNotBlank()) {
+                            Text(
+                                text = genre,
+                                style = CardCaption,
+                                color = Color.White.copy(alpha = 0.88f),
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .background(CaptionShade)
+                                    .padding(start = 5.dp, end = 5.dp, top = 24.dp, bottom = 7.5.dp)
+                            )
+                        }
+                    }
+                }
                 CinemaRowKind.DATED ->
                     if (!placeholder) CardCaptionBar(remember(item, context) { releaseLine(context, item) }, focused)
                 else -> if (focused && !placeholder) {
@@ -311,10 +375,21 @@ internal fun rememberPosterPixels(style: PosterCardStyle): Pair<Int, Int> {
 @Composable
 internal fun CardPicture(request: ImageRequest?, description: String?, modifier: Modifier = Modifier) {
     if (request == null) {
-        Box(
-            modifier.fillMaxSize().background(CardBlank)
-                .semantics { if (description != null) contentDescription = description }
-        )
+        Box(modifier.fillMaxSize().background(CardBlank).semantics {
+            if (description != null) contentDescription = description
+        }, contentAlignment = Alignment.Center) {
+            if (!description.isNullOrBlank()) {
+                Text(
+                    text = description,
+                    style = cinemaText(13f, 16f, FontWeight.SemiBold),
+                    color = Color.White.copy(alpha = 0.88f),
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 10.dp)
+                )
+            }
+        }
         return
     }
     AsyncImage(
@@ -370,7 +445,7 @@ private fun FeatureCard(
     LightweightBoxCard(
         onClick = onClick,
         shape = FeatureShape,
-        containerColor = Color.Transparent,
+        containerColor = CardBlank,
         cinemaScale = CinemaCardSize.FEATURE_SCALE,
         modifier = modifier
             .size(CinemaCardSize.FeatureWidth, CinemaCardSize.FeatureHeight)
@@ -469,7 +544,7 @@ internal fun CinemaWideCard(
     LightweightBoxCard(
         onClick = onClick,
         shape = WideShape,
-        containerColor = Color.Transparent,
+        containerColor = CardBlank,
         cinemaScale = scale,
         modifier = modifier
             .size(CinemaCardSize.WideWidth, CinemaCardSize.WideHeight)
@@ -579,7 +654,7 @@ internal fun CinemaTile(
     LightweightBoxCard(
         onClick = onClick,
         shape = remember(style.cornerRadius) { RoundedCornerShape(style.cornerRadius) },
-        containerColor = Color.Transparent,
+        containerColor = CardBlank,
         cinemaScale = CinemaCardSize.POSTER_SCALE,
         modifier = modifier
             .size(style.width, style.height)

@@ -1,7 +1,8 @@
 package com.nuvio.tv
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -91,6 +92,7 @@ import com.nuvio.tv.ui.screens.home.cinema.CinemaAvatarPicker
 import com.nuvio.tv.ui.screens.home.cinema.CinemaPlace
 import com.nuvio.tv.ui.screens.home.cinema.CinemaProfile
 import com.nuvio.tv.ui.theme.CinemaIcons
+import com.nuvio.tv.ui.theme.CinemaGlyphs
 import com.nuvio.tv.ui.theme.CinemaTokens
 import com.nuvio.tv.ui.theme.InterFamily
 
@@ -156,10 +158,7 @@ internal fun CinemaSidebar(
     val shape = remember(labelWidth, panelHeight, rtl) { GrowingShape(progress, labelWidth.value, panelHeight.value) }
 
     val visible = expanded || switcherOpen || !place.hidden
-    val shown = animateFloatAsState(if (visible) 1f else 0f, tween(200), label = "placeShown")
-    val shift = animateFloatAsState(
-        if (visible) 0f else 1f, tween(500, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)), label = "placeShift"
-    )
+    val shown = animateFloatAsState(if (visible) 1f else 0f, CinemaTokens.sidebar, label = "placeShown")
     val lit = animateFloatAsState(
         if (place.labelFocused && !expanded && !switcherOpen) 1f else 0f, tween(140), label = "placeLit"
     )
@@ -176,8 +175,11 @@ internal fun CinemaSidebar(
         Modifier
             .fillMaxSize()
             .graphicsLayer {
-                alpha = shown.value
-                translationY = -30.dp.toPx() * shift.value
+                val amount = shown.value.coerceIn(0f, 1f)
+                alpha = amount
+                scaleX = amount
+                scaleY = amount
+                transformOrigin = TransformOrigin(if (rtl) 1f - 44.dp.toPx() / size.width else 44.dp.toPx() / size.width, 44.dp.toPx() / size.height)
             }
     ) {
         Box(
@@ -284,7 +286,7 @@ internal fun CinemaSidebar(
                 )
             }
             if (profile != null) {
-                val ring = animateFloatAsState(if (profileFocused) 1f else 0f, CinemaTokens.cardLift, label = "profileRing")
+                val ring = animateFloatAsState(if (profileFocused) 1f else 0f, CinemaTokens.cardFocus(profileFocused), label = "profileRing")
                 val switchLabel = stringResource(R.string.cinema_switch_profile)
                 LightweightBoxCard(
                     onClick = onOpenSwitcher,
@@ -338,8 +340,13 @@ internal fun CinemaSidebar(
                 .graphicsLayer { alpha = (1f - progress() * 3f).coerceIn(0f, 1f) }
         )
 
-        if (switcherOpen && profile != null) {
-            ProfileSwitcher(profile, hasOtherProfiles, onCloseSwitcher)
+        val switcher = updateTransition(switcherOpen, label = "profileSwitcher")
+        val grow = switcher.animateFloat(
+            transitionSpec = { if (targetState) CinemaTokens.sidebar else CinemaTokens.profileClose },
+            label = "profileScale"
+        ) { if (it) 1f else 0f }
+        if ((switcherOpen || switcher.currentState) && profile != null) {
+            ProfileSwitcher(profile, hasOtherProfiles, onCloseSwitcher, switcherOpen, grow)
         }
     }
 }
@@ -372,11 +379,11 @@ private fun sidebarIcon(item: DrawerItem): ImageVector = when (item.route) {
     Screen.Search.route -> CinemaIcons.SideSearch
     Screen.Library.route -> CinemaIcons.SideLibrary
     Screen.Settings.route -> CinemaIcons.SideSettings
-    Screen.Calendar.route -> CinemaIcons.Calendar.solid
-    else -> CinemaIcons.Discover.solid
+    Screen.Calendar.route -> CinemaGlyphs.Calendar
+    else -> CinemaGlyphs.Compass
 }
 
-/** One entry. Focus jumps from one to the next at once, with no glide between them. */
+/** Keep the row centres fixed while each selection pill grows from its resting bounds. */
 @Composable
 private fun SidebarEntry(
     label: String,
@@ -388,7 +395,10 @@ private fun SidebarEntry(
     onClick: () -> Unit,
     modifier: Modifier
 ) {
-    val ink = if (focused) ItemInkLit else if (current) Color.White else ItemInk
+    val light by animateFloatAsState(
+        if (focused) 1f else 0f, CinemaTokens.menuFocus(focused), label = "sidebarFocus"
+    )
+    val ink = androidx.compose.ui.graphics.lerp(if (current) Color.White else ItemInk, ItemInkLit, light)
     LightweightBoxCard(
         onClick = onClick,
         shape = RoundedCornerShape(18.5.dp),
@@ -404,27 +414,26 @@ private fun SidebarEntry(
                 selected = current
             }
             .drawBehind {
-                if (focused) {
-                    drawRoundRect(ItemLit, cornerRadius = CornerRadius(size.height / 2))
-                } else if (current) {
-                    val inset = 2.dp.toPx()
-                    drawRoundRect(
-                        Color.White,
-                        topLeft = Offset(inset, inset),
-                        size = Size(size.width - inset * 2, size.height - inset * 2),
-                        cornerRadius = CornerRadius(size.height / 2 - inset),
-                        alpha = 0.115f
-                    )
-                }
+                val inset = 2.dp.toPx() * (1f - light)
+                drawRoundRect(
+                    ItemLit,
+                    topLeft = Offset(inset, inset),
+                    size = Size(size.width - inset * 2, size.height - inset * 2),
+                    cornerRadius = CornerRadius(size.height / 2 - inset),
+                    alpha = lerp(if (current) 0.115f else 0f, 1f, light)
+                )
             }
     ) {
         Row(Modifier.fillMaxSize().padding(start = 7.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(22.dp).background(
-                    if (focused) Color.Black.copy(alpha = 0.11f) else Color.White.copy(alpha = 0.1f), CircleShape
+                    androidx.compose.ui.graphics.lerp(Color.White.copy(alpha = 0.1f), Color.Black.copy(alpha = 0.11f), light), CircleShape
                 ),
                 contentAlignment = Alignment.Center
-            ) { Icon(icon, null, tint = ink, modifier = Modifier.size(13.dp)) }
+            ) { Icon(icon, null, tint = ink, modifier = Modifier.size(13.dp).graphicsLayer {
+                scaleX = 1f + 0.1f * light
+                scaleY = scaleX
+            }) }
             Spacer(Modifier.width(7.5.dp))
             Text(label, style = ItemStyle, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -497,17 +506,20 @@ private fun SidebarClock(progress: () -> Float, hidden: Boolean) {
  * others.
  */
 @Composable
-private fun BoxScope.ProfileSwitcher(profile: CinemaProfile, hasOthers: Boolean, onClose: () -> Unit) {
+private fun BoxScope.ProfileSwitcher(
+    profile: CinemaProfile,
+    hasOthers: Boolean,
+    onClose: () -> Unit,
+    active: Boolean,
+    grow: State<Float>
+) {
     var choosingPicture by remember { mutableStateOf(false) }
     var focusedIndex by remember { mutableIntStateOf(0) }
     val requesters = remember { List(2) { FocusRequester() } }
     val glass = rememberGlassSnapshot(active = true)
-    var opened by remember { mutableStateOf(false) }
-    val grow = animateFloatAsState(if (opened) 1f else 0f, tween(200, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)), label = "switcher")
-    BackHandler(enabled = !choosingPicture) { onClose() }
-    LaunchedEffect(choosingPicture) {
-        if (choosingPicture) return@LaunchedEffect
-        opened = true
+    BackHandler(enabled = active && !choosingPicture) { onClose() }
+    LaunchedEffect(active, choosingPicture) {
+        if (choosingPicture || !active) return@LaunchedEffect
         repeat(6) {
             withFrameNanos { }
             if (runCatching { requesters[focusedIndex].requestFocus() }.getOrDefault(false)) return@LaunchedEffect
@@ -518,14 +530,15 @@ private fun BoxScope.ProfileSwitcher(profile: CinemaProfile, hasOthers: Boolean,
             .align(Alignment.TopStart)
             .offset(x = 26.dp, y = 65.dp)
             .graphicsLayer {
-                alpha = grow.value
-                val scale = 0.86f + 0.14f * grow.value
+                alpha = grow.value.coerceIn(0f, 1f)
+                val scale = 0.5f + 0.5f * grow.value
                 scaleX = scale
                 scaleY = scale
                 transformOrigin = TransformOrigin(0.05f, 0f)
             }
             .glassPanel(glass, RoundedCornerShape(28.dp))
             .onPreviewKeyEvent { event ->
+                if (!active) return@onPreviewKeyEvent false
                 // Focus stays in the panel until it is closed.
                 val step = when (event.key) {
                     Key.DirectionLeft -> -1
@@ -585,7 +598,7 @@ private fun SwitcherCircle(
     onClick: () -> Unit,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val lift = animateFloatAsState(if (focused) 1f else 0f, CinemaTokens.cardLift, label = "switcherCircle")
+    val lift = animateFloatAsState(if (focused) 1f else 0f, CinemaTokens.cardFocus(focused), label = "switcherCircle")
     Column(Modifier.width(90.dp).padding(top = 1.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier
@@ -609,11 +622,16 @@ private fun SwitcherCircle(
                 content = content
             )
             if (current) {
+                // Apple-style selection badge: a small check seated in a ring of the
+                // panel colour, so it reads as a crisp inset badge rather than a flat
+                // green blob stuck on the avatar's edge.
                 Box(
-                    Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp).size(21.dp)
+                    Modifier.align(Alignment.TopEnd).offset(x = 1.dp, y = (-1).dp).size(19.dp)
+                        .background(Color(0xFF1C1C1E), CircleShape)
+                        .padding(2.dp)
                         .background(Color(0xFF30D158), CircleShape),
                     contentAlignment = Alignment.Center
-                ) { Icon(CinemaIcons.Tick, null, tint = Color.White, modifier = Modifier.size(13.dp)) }
+                ) { Icon(CinemaIcons.Tick, null, tint = Color.White, modifier = Modifier.size(9.5.dp)) }
             }
         }
         Text(

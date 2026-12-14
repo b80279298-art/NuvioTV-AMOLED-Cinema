@@ -4,8 +4,6 @@ import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Shape
@@ -31,15 +29,16 @@ import kotlinx.coroutines.launch
  * Everything is a graphics-layer property or a draw-phase read. A card that has never been focused
  * owns no layer and no animation objects, only the small shadow it rests on.
  */
+internal enum class CinemaShadowKind { CARD, FOCUS_ONLY, NONE, SYSTEM }
+
 internal data class CinemaCardVisualElement(
     val bridge: LightweightCardFocusBridge,
     val shape: Shape,
     val focusedScale: Float,
-    /** Solid, square-cornered cards throw the measured shadow; anything else uses the system one. */
-    val solid: Boolean
+    val shadow: CinemaShadowKind
 ) : ModifierNodeElement<CinemaCardVisualNode>() {
-    override fun create() = CinemaCardVisualNode(bridge, shape, focusedScale, solid)
-    override fun update(node: CinemaCardVisualNode) = node.update(bridge, shape, focusedScale, solid)
+    override fun create() = CinemaCardVisualNode(bridge, shape, focusedScale, shadow)
+    override fun update(node: CinemaCardVisualNode) = node.update(bridge, shape, focusedScale, shadow)
     override fun InspectorInfo.inspectableProperties() {
         name = "cinemaCardVisual"
     }
@@ -49,7 +48,7 @@ internal class CinemaCardVisualNode(
     private var bridge: LightweightCardFocusBridge,
     private var shape: Shape,
     private var focusedScale: Float,
-    private var solid: Boolean
+    private var shadow: CinemaShadowKind
 ) : Modifier.Node(), LayoutModifierNode, DrawModifierNode, CardFocusVisual, CinemaMenuAnchor.Card {
 
     private class Motion {
@@ -65,9 +64,9 @@ internal class CinemaCardVisualNode(
 
     override val shouldAutoInvalidate: Boolean = false
 
-    fun update(bridge: LightweightCardFocusBridge, shape: Shape, focusedScale: Float, solid: Boolean) {
-        if (this.solid != solid) {
-            this.solid = solid
+    fun update(bridge: LightweightCardFocusBridge, shape: Shape, focusedScale: Float, shadow: CinemaShadowKind) {
+        if (this.shadow != shadow) {
+            this.shadow = shadow
             invalidateDraw()
         }
         val bridgeChanged = this.bridge !== bridge
@@ -101,8 +100,8 @@ internal class CinemaCardVisualNode(
         bridge.updatePressed(false)
         pressJob?.cancel()
         pressJob = coroutineScope.launch {
-            m.press.animateTo(CinemaTokens.PRESSED_SCALE, tween(90))
-            m.press.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 420f))
+            m.press.animateTo(0.5f, CinemaTokens.cardPress(true))
+            m.press.animateTo(1f, CinemaTokens.cardPress(false))
         }
     }
 
@@ -134,7 +133,7 @@ internal class CinemaCardVisualNode(
 
         liftJob?.cancel()
         liftJob = coroutineScope.launch {
-            m.lift.animateTo(if (nowFocused) 1f else 0f, CinemaTokens.cardLift)
+            m.lift.animateTo(if (nowFocused) 1f else 0f, CinemaTokens.cardFocus(nowFocused))
             if (!nowFocused) {
                 zIndex = 0f
                 invalidatePlacement()
@@ -142,7 +141,7 @@ internal class CinemaCardVisualNode(
         }
         if (!nowFocused) {
             pressJob?.cancel()
-            pressJob = coroutineScope.launch { m.press.animateTo(1f, CinemaTokens.focusSpring) }
+            pressJob = coroutineScope.launch { m.press.animateTo(1f, CinemaTokens.cardPress(false)) }
         }
     }
 
@@ -151,20 +150,21 @@ internal class CinemaCardVisualNode(
         val m = motion ?: return
         pressJob?.cancel()
         pressJob = coroutineScope.launch {
-            if (nowPressed) {
-                m.press.animateTo(CinemaTokens.PRESSED_SCALE, tween(80))
-            } else {
-                m.press.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 500f))
-            }
+            m.press.animateTo(if (nowPressed) 0.5f else 1f, CinemaTokens.cardPress(nowPressed))
         }
     }
 
-    private fun Motion.scale() = (1f + (focusedScale - 1f) * lift.value) * press.value
+    private fun Motion.scale() = 1f + (focusedScale - 1f) * lift.value * press.value
 
     override fun ContentDrawScope.draw() {
-        if (solid) {
+        if (shadow == CinemaShadowKind.CARD || shadow == CinemaShadowKind.FOCUS_ONLY) {
             val m = motion
-            with(CinemaShadow) { drawCardShadow(scale = m?.scale() ?: 1f, lift = m?.lift?.value ?: 0f) }
+            val lift = if (m == null) 0f else m.lift.value * m.press.value
+            if (shadow == CinemaShadowKind.CARD || lift > 0f) {
+                with(CinemaShadow) {
+                    drawCardShadow(m?.scale() ?: 1f, lift, resting = shadow == CinemaShadowKind.CARD)
+                }
+            }
         }
         drawContent()
     }
@@ -174,7 +174,7 @@ internal class CinemaCardVisualNode(
             val scale = m.scale()
             scaleX = scale
             scaleY = scale
-            shadowElevation = if (solid) 0f else 17.dp.toPx() * m.lift.value.coerceIn(0f, 1f)
+            shadowElevation = if (shadow != CinemaShadowKind.SYSTEM) 0f else 10.dp.toPx() * (m.lift.value * m.press.value).coerceIn(0f, 1f)
             this.shape = this@CinemaCardVisualNode.shape
             clip = false
         }

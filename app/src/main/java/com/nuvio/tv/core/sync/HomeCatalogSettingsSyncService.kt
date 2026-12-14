@@ -166,15 +166,14 @@ class HomeCatalogSettingsSyncService @Inject constructor(
                 return@withContext Result.success(false)
             }
 
-            isSyncingFromRemote = true
-            try {
-                layoutPreferenceDataStore.applyCatalogSettingsFromRemote(remotePayload)
-            } finally {
-                isSyncingFromRemote = false
-            }
-
-            Log.d(TAG, "Pull apply success profile=$profileId ${remotePayload.summary()}")
-            Result.success(true)
+            // Keep the local Cinema home as the default after sign-in: do NOT apply the
+            // account's saved catalog layout, so the home row lineup, order and style stay
+            // exactly as configured on this device. Library, watch progress and add-ons
+            // still sync through their own services; only the home layout is kept local.
+            // The remote blob is still cached above, so a later local change merges cleanly
+            // on push instead of clobbering the account's other keys.
+            Log.d(TAG, "Preserving local home layout profile=$profileId; remote catalog layout not applied ${remotePayload.summary()}")
+            Result.success(false)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to pull home catalog settings", e)
             Result.failure(e)

@@ -284,9 +284,12 @@ private fun AuthQrBrandPanel(
         horizontalAlignment = Alignment.Start,
         verticalArrangement = Arrangement.Center
     ) {
-        BrandWordmark(
+        // New approved brand lockup (black glass tile + "nuvio tv"), replacing the old
+        // gradient play-mark + "nuvio" wordmark so sign-in matches the app icon/banner branding.
+        Image(
+            painter = painterResource(R.drawable.cinema_logo_large),
             contentDescription = stringResource(R.string.cd_nuvio),
-            modifier = Modifier.height(60.dp),
+            modifier = Modifier.size(84.dp),
             contentScale = ContentScale.Fit
         )
         Spacer(modifier = Modifier.height(32.dp))

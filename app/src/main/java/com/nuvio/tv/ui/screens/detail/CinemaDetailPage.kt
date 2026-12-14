@@ -34,7 +34,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -136,12 +136,11 @@ internal val LocalCinemaPage = staticCompositionLocalOf<CinemaPageMotion?> { nul
 
 /** The settle used by the page as it widens and as its neighbours slide. */
 internal val CinemaPageEasing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
-internal const val CINEMA_PAGE_MS = 500
-internal const val CINEMA_PAGING_MS = 700
+internal const val CINEMA_PAGE_MS = 250
 
-private val FrameSide = 60.dp
-private val FrameTop = 20.dp
-private val FrameRadius = 20.dp
+internal val FrameSide = 60.dp
+internal val FrameTop = 20.dp
+internal val FrameRadius = 20.dp
 private val FramePitch = 860.dp
 
 /** The heights the page is laid out on, for a 540 dp tall screen. */
@@ -183,9 +182,10 @@ private class FrameShape(private val wide: State<Float>) : Shape {
 @Composable
 internal fun Modifier.cinemaFrame(motion: CinemaPageMotion, step: Int = 0): Modifier {
     val shape = remember(motion.wide) { FrameShape(motion.wide) }
+    val neighbourOffset = com.nuvio.tv.ui.navigation.LocalNeighbourOffset.current
     return graphicsLayer {
         val wide = motion.wide.value
-        val resting = step * FramePitch.toPx()
+        val resting = step * (FramePitch.toPx() + (neighbourOffset?.value ?: 0f).dp.toPx())
         translationX = resting - motion.paging.value * FramePitch.toPx() + step * 50.dp.toPx() * wide
         // Reading the value here makes the outline follow it frame by frame.
         this.shape = shape
@@ -333,7 +333,7 @@ internal fun rememberCinemaDetailSpec(still: State<Boolean>, canScrollBackward: 
     remember(still) {
         object : BringIntoViewSpec {
             @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
-            override val scrollAnimationSpec = CinemaTokens.rowScroll
+            override val scrollAnimationSpec = CinemaTokens.productScroll
             override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
                 if (still.value || size <= 0.5f) return 0f
                 val distance = offset + size / 2f - containerSize * CinemaDetailSize.CENTRE
@@ -529,8 +529,34 @@ internal fun CinemaPageTitle(meta: Meta, modifier: Modifier = Modifier) {
 
 /* ---- The last rows ---- */
 
-private val PanelResting = Color.White.copy(alpha = 0.12f)
-private val PanelFocused = Color.White.copy(alpha = 0.36f)
+// Keep the tint inside the clipped content. A platform elevation shadow on
+// transparent text would leave a second rectangle behind the highlight.
+@Composable
+internal fun CinemaTextPanel(
+    modifier: Modifier,
+    onClick: () -> Unit,
+    scale: Float = 1.09f,
+    episode: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    val focused = remember { mutableStateOf(false) }
+    val selected = focused.value
+    val lift = animateFloatAsState(
+        if (selected) 1f else 0f,
+        CinemaTokens.cardFocus(selected), label = "textPanel"
+    )
+    LightweightBoxCard(
+        onClick = onClick,
+        shape = RoundedCornerShape(if (episode) 10.dp else 15.dp),
+        containerColor = Color.Transparent,
+        cinemaScale = scale,
+        cinemaCustomShadow = true,
+        modifier = modifier.onFocusChanged { focused.value = it.isFocused },
+        contentModifier = Modifier.drawBehind {
+            drawRect(Color.White, alpha = (if (episode) 0f else 0.2f) + 0.2f * lift.value)
+        }
+    ) { content() }
+}
 
 @Composable
 private fun CinemaPanel(
@@ -540,15 +566,8 @@ private fun CinemaPanel(
     onClick: () -> Unit,
     content: @Composable () -> Unit
 ) {
-    var focused by remember { mutableStateOf(false) }
     Box(Modifier.padding(start = CinemaTokens.SideMargin)) {
-        LightweightBoxCard(
-            onClick = onClick,
-            shape = RoundedCornerShape(18.dp),
-            containerColor = if (focused) PanelFocused else PanelResting,
-            cinemaScale = scale,
-            modifier = Modifier.size(width, height).onFocusChanged { focused = it.isFocused }
-        ) { content() }
+        CinemaTextPanel(Modifier.size(width, height), onClick, scale, content = content)
     }
 }
 
@@ -604,7 +623,7 @@ internal fun CinemaAbout(
         Box(Modifier.cinemaRowAnchor(235.dp)) {
             CinemaDetailRow(stringResource(R.string.cinema_detail_about), first, gap = 24.dp) {
                 CinemaPanel(280.dp, 146.dp, 1.09f, onClick) {
-                    Column(Modifier.fillMaxSize().padding(11.dp)) {
+                    Column(Modifier.fillMaxSize().padding(start = 11.dp, end = 11.dp, top = 9.dp, bottom = 10.dp)) {
                         Text(
                             meta.name, style = cinemaText(15.5f, 19f, FontWeight.SemiBold), color = Color.White,
                             maxLines = 1, overflow = TextOverflow.Ellipsis
@@ -617,9 +636,9 @@ internal fun CinemaAbout(
                         )
                         Text(
                             meta.description.orEmpty(),
-                            style = cinemaText(11.75f, 16f), color = Color.White.copy(alpha = 0.88f),
+                            style = cinemaText(11.75f, 15f), color = Color.White,
                             maxLines = 5, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 10.dp)
+                            modifier = Modifier.padding(top = 14.dp)
                         )
                     }
                 }
@@ -692,8 +711,13 @@ internal fun cinemaDate(iso: String): String? = runCatching {
 @Composable
 internal fun rememberCinemaPageMotion(framed: Boolean, low: Boolean, paging: Animatable<Float, *>): CinemaPageMotion {
     val wide = animateFloatAsState(
-        if (framed) 0f else 1f, tween(CINEMA_PAGE_MS, easing = CinemaPageEasing), label = "pageWide"
+        if (framed) 0f else 1f, tween(CINEMA_PAGE_MS, easing = androidx.compose.animation.core.LinearEasing), label = "pageWide"
     )
+    val frame = com.nuvio.tv.ui.navigation.LocalCardFrame.current
+    androidx.compose.runtime.DisposableEffect(frame, wide) {
+        frame?.value = wide
+        onDispose { frame?.value = null }
+    }
     val lowState = animateFloatAsState(if (low) 1f else 0f, tween(400), label = "pageLow")
     return remember(framed, wide, lowState, paging) {
         CinemaPageMotion(wide, lowState, paging.asState(), framed)

@@ -2,6 +2,7 @@ package com.nuvio.tv.ui.navigation
 
 import androidx.compose.runtime.remember
 import com.nuvio.tv.ui.theme.NuvioMotion
+import com.nuvio.tv.ui.theme.CinemaTokens
 import com.nuvio.tv.ui.components.PlaybackAvailabilityProvider
 import com.nuvio.tv.ui.components.LocalPlaybackAvailability
 import com.nuvio.tv.ui.components.canStream
@@ -174,11 +175,18 @@ private fun PlaybackNavHost(
     }
 
     val cinema = com.nuvio.tv.ui.theme.LocalCinemaStyle.current
+    val libraryPages = remember {
+        setOf(Screen.Library.route, Screen.Calendar.route, Screen.Discover.route)
+    }
+    fun sidebarSwap(from: String, to: String): Boolean {
+        fun root(route: String) = route in libraryPages || route == Screen.Home.route ||
+            route == Screen.Search.route || route == Screen.Settings.route
+        return cinema && root(from) && root(to) && (from in libraryPages || to in libraryPages)
+    }
     val cardExpand = rememberCardExpand(navController, cinema)
     NavHost(
         navController = navController,
         startDestination = startDestination,
-        modifier = Modifier.cardExpand(cardExpand),
         enterTransition = {
             val from = initialState.destination.route.orEmpty()
             val to = targetState.destination.route.orEmpty()
@@ -187,6 +195,12 @@ private fun PlaybackNavHost(
                 ?.toBooleanStrictOrNull() == true
             if (isStreamToPlayer(from, to) && isAutoPlayNav) {
                 EnterTransition.None
+            } else if (cardExpand.path?.connects(initialState, targetState) == true) {
+                EnterTransition.None
+            } else if (sidebarSwap(from, to)) {
+                fadeIn(CinemaTokens.libraryFade)
+            } else if (cinema && (from.startsWith("player/") || to.startsWith("player/"))) {
+                fadeIn(CinemaTokens.playerFade)
             } else {
                 pageEnter(cinema)
             }
@@ -199,6 +213,13 @@ private fun PlaybackNavHost(
                 ?.toBooleanStrictOrNull() == true
             if (isStreamToPlayer(from, to) && isAutoPlayNav) {
                 ExitTransition.None
+            } else if (cardExpand.path?.connects(initialState, targetState) == true) {
+                // Keep the shelf fully visible behind the expanding artwork.
+                fadeOut(tween(900), targetAlpha = 1f)
+            } else if (sidebarSwap(from, to)) {
+                fadeOut(CinemaTokens.libraryFade)
+            } else if (cinema && (from.startsWith("player/") || to.startsWith("player/"))) {
+                fadeOut(CinemaTokens.playerFade)
             } else if (isLeavingFramedHeroTrailer()) {
                 fadeOut(animationSpec = tween(NuvioMotion.tokens.durations.medium), targetAlpha = 1f)
             } else {
@@ -213,6 +234,12 @@ private fun PlaybackNavHost(
                 ?.toBooleanStrictOrNull() == true
             if (isPlayerToStream(from, to) && isAutoPlayNav) {
                 EnterTransition.None
+            } else if (cardExpand.path?.connects(initialState, targetState) == true) {
+                EnterTransition.None
+            } else if (sidebarSwap(from, to)) {
+                fadeIn(CinemaTokens.libraryFade)
+            } else if (cinema && (from.startsWith("player/") || to.startsWith("player/"))) {
+                fadeIn(CinemaTokens.playerFade)
             } else {
                 pageEnter(cinema)
             }
@@ -226,7 +253,12 @@ private fun PlaybackNavHost(
             if (isPlayerToStream(from, to) && isAutoPlayNav) {
                 ExitTransition.None
             } else {
-                if (cinema && from == Screen.Detail.route) closeIntoCard(cardExpand.origin) else pageExit(cinema)
+                when {
+                    cardExpand.path?.connects(initialState, targetState) == true -> fadeOut(tween(450), targetAlpha = 1f)
+                    cinema && (from.startsWith("player/") || to.startsWith("player/")) -> fadeOut(CinemaTokens.playerFade)
+                    sidebarSwap(from, to) -> fadeOut(CinemaTokens.libraryFade)
+                    else -> pageExit(cinema)
+                }
             }
         }
     ) {
@@ -368,7 +400,12 @@ private fun PlaybackNavHost(
                     navController.navigate(Screen.CinemaShelves.addon(addonBaseUrl, name))
                 },
                 onOpenAddons = { navController.navigate(Screen.AddonManager.route) },
-                onOpenAbout = { navController.navigate(Screen.About.route) }
+                onOpenCollection = { id, addon, type, colour ->
+                    navController.navigate(Screen.CatalogSeeAll.collection(id, addon, type, colour))
+                },
+                onOpenMovies = {
+                    navController.navigate(Screen.CinemaShelves.movies(context.getString(com.nuvio.tv.R.string.type_movies)))
+                }
             )
         }
 
@@ -464,6 +501,7 @@ private fun PlaybackNavHost(
             val heroBackdropUrl = detailArgs?.getString("heroBackdropUrl")?.takeIf { it.isNotBlank() }
             val playOnLoad = detailArgs?.getString("playOnLoad")?.toBooleanStrictOrNull() == true
             val manualSelection = detailArgs?.getString("manualSelection")?.toBooleanStrictOrNull() == true
+            CardTransition(cardExpand.path?.takeIf { it.detail == backStackEntry.id }) {
             DetailChildHost(parentNavController = navController) { childNav ->
             MetaDetailsScreen(
                 returnFocusSeason = returnFocusSeason,
@@ -589,6 +627,7 @@ private fun PlaybackNavHost(
                     )
                 }
             )
+            }
             }
         }
 
@@ -1298,6 +1337,19 @@ private fun PlaybackNavHost(
                         playOnLoad = false
                     )
                 },
+                onResumeTitle = { progress ->
+                    val root = postPlayRecommendationPopUpRoute(navController.previousBackStackEntry?.destination?.route)
+                    navController.navigate(
+                        Screen.Stream.createRoute(
+                            videoId = progress.videoId, contentType = progress.contentType,
+                            title = progress.name, poster = progress.poster, backdrop = progress.backdrop,
+                            logo = progress.logo, season = progress.season, episode = progress.episode,
+                            episodeName = progress.episodeTitle, contentId = progress.contentId,
+                            contentName = progress.name, returnToHomeOnBack = true,
+                            returnToDetailOnBack = progress.contentType.equals("series", true)
+                        )
+                    ) { popUpTo(root) { inclusive = true } }
+                },
                 onOpenPartyMedia = ::openPartyMedia,
                 onPlaybackErrorBack = {
                     val returnedToStream = popBackToStream()
@@ -1370,7 +1422,7 @@ private fun PlaybackNavHost(
 
         rootComposable(Screen.Discover.route, withInset = discoverIsRoot) {
             DiscoverScreen(
-                showBuiltInHeader = !hideBuiltInHeaders,
+                showBuiltInHeader = !hideBuiltInHeaders && !(cinema && discoverIsRoot),
                 onNavigateToDetail = { itemId, itemType, addonBaseUrl ->
                     val heroBackdrop = HeroBackdropState.consumeAndClear()
                     navController.navigate(
@@ -1619,6 +1671,7 @@ private fun PlaybackNavHost(
                 navArgument("catalogId") { type = NavType.StringType },
                 navArgument("addonId") { type = NavType.StringType },
                 navArgument("type") { type = NavType.StringType },
+                navArgument("collectionColour") { type = NavType.IntType; defaultValue = -1 },
                 navArgument("fromSearch") {
                     type = NavType.BoolType
                     defaultValue = false
@@ -1656,6 +1709,7 @@ private fun PlaybackNavHost(
                 }
 
             CatalogSeeAllScreen(
+                collectionColour = backStackEntry.arguments?.getInt("collectionColour", -1) ?: -1,
                 catalogId = catalogId,
                 addonId = addonId,
                 type = type,
@@ -1721,8 +1775,3 @@ private fun pageEnter(cinema: Boolean): EnterTransition = if (cinema && com.nuvi
 
 private fun pageExit(cinema: Boolean): ExitTransition =
     if (cinema && com.nuvio.tv.ui.screens.detail.CinemaShelf.paging) ExitTransition.None else fadeOut(animationSpec = tween(if (cinema) 150 else NuvioMotion.tokens.durations.medium))
-
-/** Details shrink back toward the card they came from. */
-private fun closeIntoCard(origin: androidx.compose.ui.graphics.TransformOrigin): ExitTransition =
-    androidx.compose.animation.scaleOut(tween(300), targetScale = 0.4f, transformOrigin = origin) +
-        fadeOut(tween(240, delayMillis = 40))

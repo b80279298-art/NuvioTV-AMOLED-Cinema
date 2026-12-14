@@ -1,6 +1,9 @@
 package com.nuvio.tv.ui.screens.player
 
 import android.view.KeyEvent
+import androidx.compose.foundation.layout.fillMaxHeight
+import com.nuvio.tv.ui.components.overVideoPanel
+import com.nuvio.tv.ui.theme.NuvioTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
@@ -27,6 +30,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -48,7 +52,8 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
-import com.nuvio.tv.ui.theme.CinemaIcons
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+import com.nuvio.tv.ui.components.CinemaMenuScroll
 import com.nuvio.tv.ui.theme.CinemaTokens
 
 /** One line of a player menu. */
@@ -92,7 +97,17 @@ internal val CinemaMenuLift = 147.dp
 /** Distance from the right edge for the menu of the [fromEnd]th round button, counted from the end. */
 internal fun cinemaMenuInset(fromEnd: Int): Dp = 22.dp + 45.dp * fromEnd
 
-private val MenuFill = Color(0xF01F2020)
+@Composable
+internal fun Modifier.playerSideSheet(): Modifier {
+    val cinema = com.nuvio.tv.ui.theme.LocalCinemaStyle.current
+    val shape = if (cinema) RoundedCornerShape(CinemaTokens.PanelRadius)
+        else RoundedCornerShape(topStart = NuvioTheme.spacing.lg, bottomStart = NuvioTheme.spacing.lg)
+    return this.then(if (cinema) Modifier.padding(vertical = 18.dp).padding(end = 22.dp) else Modifier)
+        .fillMaxHeight().width(520.dp).clip(shape)
+        .overVideoPanel(NuvioTheme.colors.BackgroundElevated, shape)
+}
+
+private val MenuFill = Color(0xF01B1D21)
 private val MenuMuted = Color(0xFF8D8F8E)
 private val MenuShape = RoundedCornerShape(25.dp)
 
@@ -131,6 +146,10 @@ internal fun CinemaPlayerMenu(
             modifier = Modifier.padding(start = 14.dp, top = 3.dp, bottom = 4.dp)
         )
         key(page) {
+            val reveal = remember { androidx.compose.animation.core.Animatable(0f) }
+            LaunchedEffect(Unit) {
+                reveal.animateTo(1f, CinemaTokens.libraryFade)
+            }
             val start = remember {
                 listOf(
                     rows.indexOfFirst { it.key == startKey },
@@ -152,47 +171,55 @@ internal fun CinemaPlayerMenu(
                     if (open) requester.requestFocusAfterFrames(frames = 1)
                 }
             }
-            LazyColumn(state = listState, modifier = Modifier.heightIn(max = 330.dp)) {
-                items(rows, key = { it.key }) { row ->
-                    val focus = Modifier
-                        .then(if (row.key == focusedKey) Modifier.focusRequester(requester) else Modifier)
-                        .onFocusChanged { if (it.isFocused) focusedKey = row.key }
-                    when (row) {
-                        is CinemaMenuRow.Choice -> MenuLine(
-                            label = row.label,
-                            small = row.detail,
-                            ticked = row.checked,
-                            onClick = row.onClick,
-                            modifier = focus
-                        )
-                        is CinemaMenuRow.Open -> MenuLine(
-                            label = row.label,
-                            small = row.value,
-                            chevron = true,
-                            onClick = row.onClick,
-                            modifier = focus
-                        )
-                        is CinemaMenuRow.Stepper -> MenuLine(
-                            label = row.label,
-                            small = row.value,
-                            swatch = row.swatch,
-                            onClick = { row.onStep(1, 0) },
-                            onSide = row.onStep,
-                            modifier = focus
-                        )
-                        is CinemaMenuRow.Note -> Text(
-                            text = row.text,
-                            style = TextStyle(fontSize = 11.sp, lineHeight = 15.sp),
-                            color = MenuMuted,
-                            modifier = Modifier.padding(start = 35.dp, end = 12.dp, top = 6.dp, bottom = 6.dp)
-                        )
-                        is CinemaMenuRow.Divider -> Box(
-                            Modifier
-                                .padding(horizontal = 14.dp, vertical = 6.dp)
-                                .fillMaxWidth()
-                                .height(1.dp)
-                                .background(Color.White.copy(alpha = 0.1f))
-                        )
+            CinemaMenuScroll {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.heightIn(max = 330.dp).graphicsLayer {
+                        alpha = reveal.value
+                        translationY = (1f - reveal.value) * 8.dp.toPx()
+                    }
+                ) {
+                    items(rows, key = { it.key }) { row ->
+                        val focus = Modifier
+                            .then(if (row.key == focusedKey) Modifier.focusRequester(requester) else Modifier)
+                            .onFocusChanged { if (it.isFocused) focusedKey = row.key }
+                        when (row) {
+                            is CinemaMenuRow.Choice -> MenuLine(
+                                label = row.label,
+                                small = row.detail,
+                                ticked = row.checked,
+                                onClick = row.onClick,
+                                modifier = focus
+                            )
+                            is CinemaMenuRow.Open -> MenuLine(
+                                label = row.label,
+                                small = row.value,
+                                chevron = true,
+                                onClick = row.onClick,
+                                modifier = focus
+                            )
+                            is CinemaMenuRow.Stepper -> MenuLine(
+                                label = row.label,
+                                small = row.value,
+                                swatch = row.swatch,
+                                onClick = { row.onStep(1, 0) },
+                                onSide = row.onStep,
+                                modifier = focus
+                            )
+                            is CinemaMenuRow.Note -> Text(
+                                text = row.text,
+                                style = TextStyle(fontSize = 11.sp, lineHeight = 15.sp),
+                                color = MenuMuted,
+                                modifier = Modifier.padding(start = 35.dp, end = 12.dp, top = 6.dp, bottom = 6.dp)
+                            )
+                            is CinemaMenuRow.Divider -> Box(
+                                Modifier
+                                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                                    .fillMaxWidth()
+                                    .height(1.dp)
+                                    .background(Color.White.copy(alpha = 0.1f))
+                            )
+                        }
                     }
                 }
             }
@@ -214,11 +241,18 @@ private fun MenuLine(
     var focused by remember { mutableStateOf(false) }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val tall = !small.isNullOrBlank()
+    val lift = androidx.compose.animation.core.animateFloatAsState(
+        if (focused) 1f else 0f, CinemaTokens.menuFocus(focused), label = "playerMenuFocus"
+    )
     Surface(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
             .height(if (tall) 45.dp else 35.dp)
+            .graphicsLayer {
+                scaleX = 1f + 0.025f * lift.value
+                scaleY = scaleX
+            }
             .onFocusChanged { focused = it.isFocused }
             .onPreviewKeyEvent { event ->
                 val native = event.nativeKeyEvent
@@ -241,7 +275,7 @@ private fun MenuLine(
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f, pressedScale = 1f)
     ) {
-        if (ticked) SideIcon(CinemaIcons.Tick, Modifier.align(Alignment.CenterStart).padding(start = 10.dp).size(16.dp))
+        if (ticked) SideIcon(CinemaGlyphs.Tick, Modifier.align(Alignment.CenterStart).padding(start = 10.dp).size(16.dp))
         if (swatch != null) {
             Box(
                 Modifier
@@ -282,10 +316,10 @@ private fun MenuLine(
             }
         }
         if (onSide != null) {
-            SideIcon(CinemaIcons.Back, Modifier.align(Alignment.CenterEnd).padding(end = 30.dp).size(11.dp))
+            SideIcon(CinemaGlyphs.ChevronLeft, Modifier.align(Alignment.CenterEnd).padding(end = 30.dp).size(11.dp))
         }
         if (chevron || onSide != null) {
-            SideIcon(CinemaIcons.Next, Modifier.align(Alignment.CenterEnd).padding(end = 12.dp).size(12.dp))
+            SideIcon(CinemaGlyphs.ChevronRight, Modifier.align(Alignment.CenterEnd).padding(end = 12.dp).size(12.dp))
         }
     }
 }

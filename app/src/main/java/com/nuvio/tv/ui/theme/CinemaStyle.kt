@@ -5,7 +5,10 @@ import android.content.Context
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.LinearEasing
+import kotlin.math.sqrt
+import kotlin.math.pow
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -21,13 +24,13 @@ val LocalCinemaStyle = staticCompositionLocalOf { false }
  */
 object CinemaTokens {
     /** The page behind rows, Search, Library and Settings. */
-    val Page = Color(0xFF2A2C2B)
+    val Page = Color(0xFF2A2B2C)
     val Background = Color(0xFF060608)
     /** Settings and its rows. */
     val PanelBackground = Page
-    val RowFill = Color(0xFF3F4140)
-    val RowFocused = Color(0xFFE8EAE9)
-    val Glyph = Color(0xFF4F5150)
+    val RowFill = Color(0xFF3E4042)
+    val RowFocused = Color(0xFFE8EAEB)
+    val Glyph = Color(0xFF55585B)
     val TextPrimary = Color.White
     val TextSecondary = Color.White.copy(alpha = 0.60f)
     val TextOnLight = Color(0xFF111113)
@@ -49,35 +52,63 @@ object CinemaTokens {
     val GlassEdge = Color.White.copy(alpha = 0.15f)
     /** The Play pill while another button has focus. */
     val PlayResting = GlassControl
-    val GlassFocused = Color(0xFFE6E6E6)
+    val GlassFocused = Color(0xFFE8EAEB)
     /** Panel colour when there is no blurred picture behind it. */
-    val GlassPanelFallback = Color(0xFF1A1A1E).copy(alpha = 0.94f)
+    val GlassPanelFallback = Color(0xFF1B1D21)
 
     const val FOCUS_SCALE = 1.10f
     const val BUTTON_FOCUS_SCALE = 1.06f
     const val PRESSED_SCALE = 0.95f
 
-    val focusSpring = spring<Float>(dampingRatio = 0.8f, stiffness = 400f)
+    val focusSpring = spring<Float>(dampingRatio = 1f, stiffness = 480f)
 
-    /** A card rising under focus, and settling back as focus leaves it. */
-    val cardLift: AnimationSpec<Float> = tween(140, easing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f))
+    // The engine specifies a damping coefficient. Compose expects c / (2 * sqrt(k * mass)).
+    private fun travel(damping: Float, stiffness: Float, threshold: Float = 0.001f) =
+        spring<Float>(
+            dampingRatio = damping / (2f * sqrt(stiffness)),
+            stiffness = stiffness,
+            visibilityThreshold = threshold
+        )
 
-    /**
-     * The long, soft settle shared by everything that travels: rows, pages of the banner and a card
-     * opening into its page. Most of the distance is covered in the first quarter second.
-     */
-    fun settle(visibilityThreshold: Float = Spring.DefaultDisplacementThreshold) = spring(
-        dampingRatio = Spring.DampingRatioNoBouncy,
-        stiffness = 80f,
-        visibilityThreshold = visibilityThreshold
-    )
+    val easeIn = CubicBezierEasing(0.42f, 0f, 1f, 1f)
+    val easeOut = CubicBezierEasing(0f, 0f, 0.58f, 1f)
+    val cardLift = tween<Float>(85, easing = easeIn)
+    val cardLower = tween<Float>(230, easing = easeOut)
+    fun cardFocus(focused: Boolean) = if (focused) cardLift else cardLower
+    fun buttonFocus(focused: Boolean) = if (focused) tween<Float>(100, easing = easeIn)
+        else tween<Float>(200, easing = easeOut)
+    fun cardPress(pressed: Boolean) = tween<Float>(80, easing = if (pressed) easeOut else easeIn)
 
-    /**
-     * Rows and the page: away at once, then a long soft stop. Half the way is covered in the first
-     * 100 ms. Bring-into-view starts the curve again on every frame from where it has got to, so
-     * what plays out is its opening slope over and over, which is that same decay.
-     */
-    val rowScroll: AnimationSpec<Float> = tween(950, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f))
+    fun menuFocus(focused: Boolean) = if (focused) tween<Float>(75, easing = easeIn)
+        else tween<Float>(150, easing = easeOut)
+    val heroDot = tween<Float>(280, easing = easeOut)
+    val choiceExpand = travel(25f, 185f)
+    val choicePress = travel(50f, 300f)
+    val choiceRelease = travel(20f, 150f)
+    fun choiceCheckAlpha(progress: Float) = ((progress - 0.7f) / 0.3f).coerceIn(0f, 1f)
+    val menuOpen = tween<Float>(220, easing = easeOut)
+    val menuClose = tween<Float>(200, easing = easeIn)
+
+    val sidebar = travel(25f, 185f)
+    // Visible travel of the panel, measured separately from the spring on the place label.
+    private val sidebarCurve = CubicBezierEasing(0.24f, 0.02f, 0.22f, 1f)
+    val sidebarIn = tween<Float>(180, easing = sidebarCurve)
+    val sidebarOut = tween<Float>(250, easing = sidebarCurve)
+    val profileClose = travel(50f, 155f)
+    val stage = travel(30f, 150f)
+    val cardOpen = travel(30f, 150f, 0.002f)
+    val cardClose = travel(21f, 150f, 0.002f)
+    val searchKeyboard = travel(22f, 150f)
+    // BringIntoView samples from the remaining distance on every frame. A 100 ms
+    // half-life preserves the recorded 50% / 82% travel at 100 / 250 ms on both axes of a reversal.
+    val homeScroll = tween<Float>(1_000, easing = Easing { fraction ->
+        if (fraction >= 1f) 1f else 1f - 2f.pow(-10f * fraction)
+    })
+    val rowScroll: AnimationSpec<Float> = travel(20f, 100f, 0.5f)
+    val productScroll = travel(30f, 150f, 0.5f)
+    val playerFade = tween<Float>(300, easing = LinearEasing)
+    val skipFade = tween<Float>(400, easing = LinearEasing)
+    val libraryFade = tween<Float>(150, easing = LinearEasing)
 
     /** A row stays still while the focused card is on screen, and moves just enough when it is not. */
     fun rowScrollDistance(offset: Float, size: Float, containerSize: Float, margin: Float): Float = when {
@@ -92,6 +123,10 @@ object CinemaTokens {
 
 /** Devices where continuous full-screen motion and blurred panels cost more than they are worth. */
 object CinemaDevice {
+    // A TV can report more than 2 GiB total and still have a small per-app heap.
+    internal fun usesLightweightRendering(lowRam: Boolean, heapMb: Int, totalMb: Long): Boolean =
+        lowRam || heapMb <= 128 || totalMb < 1800 || (heapMb <= 192 && totalMb <= 3072)
+
     @Volatile private var lowEnd: Boolean? = null
 
     fun isLowEnd(context: Context): Boolean = lowEnd ?: run {
@@ -100,6 +135,6 @@ object CinemaDevice {
         val info = ActivityManager.MemoryInfo().also(manager::getMemoryInfo)
         // totalMem excludes memory reserved by the kernel, so a 2 GB device reports about 1.9 GB.
         val totalMb = info.totalMem / (1024 * 1024)
-        (manager.isLowRamDevice || manager.memoryClass <= 128 || totalMb < 1800).also { lowEnd = it }
+        usesLightweightRendering(manager.isLowRamDevice, manager.memoryClass, totalMb).also { lowEnd = it }
     }
 }

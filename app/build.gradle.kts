@@ -136,7 +136,9 @@ android {
 
     defaultConfig {
         // Its own id, so this fork installs next to the official app instead of replacing it.
-        applicationId = "com.nuvio.tv.cinema"
+        // (Switch to "com.nuvio.tv" rides a later stable build so an id change doesn't force a
+        // re-sign-in during this card-fix build.)
+        applicationId = "com.nuvio.tv"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 24
         targetSdk = 36
@@ -463,6 +465,11 @@ val downloadAudioSyncRuntime by tasks.registering {
     outputs.file(sherpaOnnxAar)
     doLast {
         val aar = sherpaOnnxAar.get().asFile
+        if (aar.isFile) {
+            val existingDigest = MessageDigest.getInstance("SHA-256")
+                .digest(aar.readBytes()).joinToString("") { "%02x".format(it) }
+            if (existingDigest == sherpaOnnxSha256) return@doLast
+        }
         aar.parentFile.mkdirs()
         val partial = File(aar.path + ".part")
         val url = URI("https://github.com/k2-fsa/sherpa-onnx/releases/download/v$sherpaOnnxVersion/sherpa-onnx-$sherpaOnnxVersion.aar")

@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.detail
 
+import com.nuvio.tv.ui.theme.CinemaTokens
+
 import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
@@ -42,7 +44,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import com.nuvio.tv.ui.components.NuvioDialogWindow
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.tv.material3.Text
@@ -113,7 +115,7 @@ internal fun CinemaDetailsPopup(meta: Meta, runtime: String?, onDismiss: () -> U
 @Composable
 private fun CinemaTextPopup(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     val glass = rememberGlassSnapshot(active = true)
-    Dialog(
+    NuvioDialogWindow(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
@@ -129,13 +131,13 @@ private fun CinemaTextPopup(title: String, onDismiss: () -> Unit, content: @Comp
         val focus = remember { FocusRequester() }
         val shown = remember { Animatable(0f) }
         LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-        LaunchedEffect(Unit) { shown.animateTo(1f, tween(260, easing = CinemaPageEasing)) }
+        LaunchedEffect(Unit) { shown.animateTo(1f, tween(500, easing = CinemaTokens.easeOut)) }
         // The Select that opened this is still on its way up.
         val pressed = remember { booleanArrayOf(false) }
 
         fun close() {
             scope.launch {
-                shown.animateTo(0f, tween(140))
+                shown.animateTo(0f, tween(500, easing = CinemaTokens.easeOut))
                 onDismiss()
             }
         }
@@ -144,7 +146,7 @@ private fun CinemaTextPopup(title: String, onDismiss: () -> Unit, content: @Comp
         Box(
             Modifier
                 .fillMaxSize()
-                .drawBehind { drawRect(Color.Black, alpha = 0.45f * shown.value) },
+                .drawBehind { drawRect(Color.Black, alpha = 0.35f * shown.value) },
             contentAlignment = Alignment.Center
         ) {
             Box(
@@ -153,7 +155,7 @@ private fun CinemaTextPopup(title: String, onDismiss: () -> Unit, content: @Comp
                     .height(460.dp)
                     .graphicsLayer {
                         alpha = shown.value
-                        val scale = 0.95f + 0.05f * shown.value
+                        val scale = 0.9f + 0.1f * shown.value
                         scaleX = scale
                         scaleY = scale
                     }
@@ -165,7 +167,7 @@ private fun CinemaTextPopup(title: String, onDismiss: () -> Unit, content: @Comp
                             KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_UP -> {
                                 val by = if (native.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) 150.dp else (-150).dp
                                 if (down) scope.launch {
-                                    scroll.animateScrollBy(with(density) { by.toPx() }, tween(420, easing = CinemaPageEasing))
+                                    scroll.animateScrollBy(with(density) { by.toPx() }, CinemaTokens.productScroll)
                                 }
                                 true
                             }

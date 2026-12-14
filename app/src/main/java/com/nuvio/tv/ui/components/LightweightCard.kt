@@ -120,6 +120,7 @@ fun LightweightBoxCard(
     contentModifier: Modifier = Modifier,
     cinemaLift: Boolean = LocalCinemaStyle.current,
     cinemaScale: Float = CinemaTokens.FOCUS_SCALE,
+    cinemaCustomShadow: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
     val cardModifier = buildLightweightCardModifier(
@@ -133,7 +134,8 @@ fun LightweightBoxCard(
         suppressFocusChrome = suppressFocusChrome,
         contentModifier = contentModifier,
         cinemaLift = cinemaLift,
-        cinemaScale = cinemaScale
+        cinemaScale = cinemaScale,
+        cinemaCustomShadow = cinemaCustomShadow
     )
     CompositionLocalProvider(LocalContentColor provides contentColorFor(containerColor)) {
         Box(modifier = cardModifier, content = content)
@@ -152,7 +154,8 @@ private fun buildLightweightCardModifier(
     suppressFocusChrome: State<Boolean>?,
     contentModifier: Modifier = Modifier,
     cinemaLift: Boolean = false,
-    cinemaScale: Float = CinemaTokens.FOCUS_SCALE
+    cinemaScale: Float = CinemaTokens.FOCUS_SCALE,
+    cinemaCustomShadow: Boolean = false
 ): Modifier {
     if (cinemaLift) {
         val cinemaBridge = remember { LightweightCardFocusBridge() }
@@ -164,7 +167,14 @@ private fun buildLightweightCardModifier(
                     bridge = cinemaBridge,
                     shape = shape,
                     focusedScale = cinemaScale,
-                    solid = containerColor.alpha == 1f && shape != CircleShape
+                    shadow = when {
+                        cinemaCustomShadow -> CinemaShadowKind.NONE
+                        containerColor.alpha == 1f && shape != CircleShape -> {
+                            if (com.nuvio.tv.ui.theme.CinemaDevice.isLowEnd(androidx.compose.ui.platform.LocalContext.current))
+                                CinemaShadowKind.FOCUS_ONLY else CinemaShadowKind.CARD
+                        }
+                        else -> CinemaShadowKind.SYSTEM
+                    }
                 )
             )
             .background(containerColor, shape)

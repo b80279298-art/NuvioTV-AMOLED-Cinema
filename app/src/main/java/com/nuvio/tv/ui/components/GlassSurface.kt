@@ -2,6 +2,9 @@ package com.nuvio.tv.ui.components
 
 import androidx.compose.ui.geometry.Size
 import android.app.Activity
+import dev.chrisbanes.haze.HazeInputScale
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
 import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.Bitmap
@@ -44,18 +47,29 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
-/**
- * Glass without blur, for small controls and anything that sits over moving content: a light
- * translucent fill, a hairline edge, a soft highlight along the top and a faint inner shadow along
- * the bottom. [focusAmount] fades it towards solid white as a control gains focus.
- *
- * It is a handful of flat draws, so it is safe inside scrolling rows.
- */
+internal val LocalButtonBackdrop = androidx.compose.runtime.compositionLocalOf<HazeState?> { null }
+
+@Composable
+internal fun rememberButtonBackdrop(enabled: Boolean): HazeState? =
+    if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+        !com.nuvio.tv.ui.theme.CinemaDevice.isLowEnd(LocalContext.current)
+    ) remember { HazeState() } else null
+
+/** Blur just the artwork beneath a button. Its text and focus ring stay sharp. */
+internal fun Modifier.buttonBlur(shape: Shape): Modifier = composed {
+    val source = LocalButtonBackdrop.current ?: return@composed this
+    clip(shape).hazeEffect(state = source) {
+        blurRadius = 24.dp
+        inputScale = HazeInputScale.Fixed(0.5f)
+    }
+}
+
 fun Modifier.glass(
     shape: Shape,
     fill: Color = CinemaTokens.GlassControl,
     focusAmount: () -> Float = { 0f }
 ): Modifier = this
+    .buttonBlur(shape)
     .clip(shape)
     .drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
@@ -87,7 +101,7 @@ class GlassSnapshot internal constructor(
 
 /**
  * Captures the screen when [active] turns true and clears it when it turns false. Returns null
- * until the picture is ready, and always on Android 7, where panels use a solid translucent fill.
+ * until the picture is ready, and always on Android 7, where panels use a solid fill.
  */
 @Composable
 fun rememberGlassSnapshot(active: Boolean): State<GlassSnapshot?> {

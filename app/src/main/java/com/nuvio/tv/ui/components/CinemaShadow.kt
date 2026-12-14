@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.nio.ByteBuffer
@@ -27,9 +28,9 @@ import kotlin.math.sqrt
  */
 internal object CinemaShadow {
     /** Space a row leaves under its cards, so the long shadow is not cut off at the row's edge. */
-    val Room = 14.dp
+    val Room = 50.dp
 
-    private const val REST_ALPHA = 0.36f
+    private const val REST_ALPHA = 0.40f
     private const val LIFT_ALPHA = 0.30f
 
     private class Patch(val nine: NinePatch, val marginX: Float, val marginY: Float, val drop: Float)
@@ -37,15 +38,18 @@ internal object CinemaShadow {
     private var density = 0f
     private var rest: Patch? = null
     private var lifted: Patch? = null
+    private var wideRest: Patch? = null
+    private var wideLifted: Patch? = null
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val bounds = android.graphics.Rect()
 
     /** Draws behind a card of this scope's size, drawn at [scale] around its middle. */
-    fun DrawScope.drawCardShadow(scale: Float, lift: Float) {
+    fun DrawScope.drawCardShadow(scale: Float, lift: Float, resting: Boolean = true) {
         prepare(this.density)
         val amount = lift.coerceIn(0f, 1f)
-        if (amount < 1f) rest?.let { draw(it, scale, 1f - amount) }
-        if (amount > 0f) lifted?.let { draw(it, scale, amount) }
+        val wide = size.width > size.height
+        if (resting && amount < 1f) (if (wide) wideRest else rest)?.let { draw(it, scale, 1f - amount) }
+        if (amount > 0f) (if (wide) wideLifted else lifted)?.let { draw(it, scale, amount) }
     }
 
     private fun DrawScope.draw(patch: Patch, scale: Float, alpha: Float) {
@@ -64,13 +68,21 @@ internal object CinemaShadow {
     private fun prepare(current: Float) {
         if (density == current) return
         density = current
-        rest = patch(sigmaX = 4f * current, sigmaY = 4f * current, drop = 2f * current, alpha = REST_ALPHA)
-        lifted = patch(sigmaX = 8f * current, sigmaY = 11f * current, drop = 20f * current, alpha = LIFT_ALPHA)
+        // Reference values are in 1920-wide units. Convert to dp, then use half the
+        // blur radius as the Gaussian standard deviation for the cached edge profile.
+        fun shadow(radius: Float, drop: Float, opacity: Float): Patch {
+            val sigma = radius * current / 4f
+            return patch(sigma, sigma, drop * current / 2f, opacity)
+        }
+        rest = shadow(24f, 4f, REST_ALPHA)
+        lifted = shadow(50f, 40f, LIFT_ALPHA)
+        wideRest = shadow(12f, 4f, 0.18f)
+        wideLifted = shadow(45f, 40f, LIFT_ALPHA)
     }
 
     private fun patch(sigmaX: Float, sigmaY: Float, drop: Float, alpha: Float): Patch {
-        val marginX = ceil(sigmaX * 2.5f).toInt()
-        val marginY = ceil(sigmaY * 2.5f).toInt()
+        val marginX = ceil(sigmaX * 3.5f).toInt()
+        val marginY = ceil(sigmaY * 3.5f).toInt()
         val columns = profile(marginX, sigmaX)
         val rows = profile(marginY, sigmaY)
         val pixels = IntArray(columns.size * rows.size)
@@ -117,6 +129,8 @@ internal object CinemaShadow {
 /** Gives a row [room] more height to draw shadows in without taking that room from the page. */
 internal fun Modifier.shadowRoom(room: Dp): Modifier = layout { measurable, constraints ->
     val extra = room.roundToPx()
-    val placeable = measurable.measure(constraints)
+    // The LazyRow adds matching bottom padding. Measure that padding outside
+    // the parent's height budget so short rows still fit their full controls.
+    val placeable = measurable.measure(constraints.offset(vertical = extra))
     layout(placeable.width, (placeable.height - extra).coerceAtLeast(0)) { placeable.place(0, 0) }
 }

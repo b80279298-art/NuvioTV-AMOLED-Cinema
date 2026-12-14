@@ -98,7 +98,8 @@ fun HomeScreen(
     onOpenGenre: (genre: String, name: String, colour: Int) -> Unit = { _, _, _ -> },
     onOpenAddon: (addonBaseUrl: String, name: String) -> Unit = { _, _ -> },
     onOpenAddons: () -> Unit = {},
-    onOpenAbout: () -> Unit = {}
+    onOpenCollection: (String, String, String, Int) -> Unit = { _, _, _, _ -> },
+    onOpenMovies: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -195,9 +196,10 @@ fun HomeScreen(
     val effectiveCatalogLoadingStarted = catalogLoadingStarted || uiState.installedAddonsCount > 0
     val effectiveGateReleased = homeStableGateReleased || (
         effectiveCatalogLoadingStarted &&
-            !uiState.isLoading &&
-            initialCwResolved &&
             modernPresentationReady &&
+            // Catalogs are the main Home content. Do not hold them behind the
+            // slower Continue Watching enrichment pipeline; that section fills
+            // in independently after the first catalog rows are already usable.
             (hasCatalogContent || uiState.installedAddonsCount == 0)
         )
     SideEffect {
@@ -364,6 +366,10 @@ fun HomeScreen(
                         visibleState = homeRevealState,
                         enter = if (useNoEnterTransition) {
                             EnterTransition.None
+                        } else if (uiState.homeLayout == HomeLayout.CINEMA) {
+                            val ease = com.nuvio.tv.ui.theme.CinemaTokens.easeOut
+                            fadeIn(tween(600, easing = ease)) +
+                                slideInVertically(tween(600, easing = ease)) { it / 20 }
                         } else {
                             fadeIn(animationSpec = tween(320)) +
                                 slideInVertically(
@@ -391,7 +397,8 @@ fun HomeScreen(
                                 onOpenGenre = onOpenGenre,
                                 onOpenAddon = onOpenAddon,
                                 onOpenAddons = onOpenAddons,
-                                onOpenAbout = onOpenAbout
+                                onOpenCollection = onOpenCollection,
+                                onOpenMovies = onOpenMovies
                             )
 
                             HomeLayout.GRID -> GridHomeRoute(
@@ -555,7 +562,8 @@ private fun ClassicHomeRoute(
     onOpenGenre: (String, String, Int) -> Unit,
     onOpenAddon: (String, String) -> Unit,
     onOpenAddons: () -> Unit,
-    onOpenAbout: () -> Unit
+    onOpenCollection: (String, String, String, Int) -> Unit,
+    onOpenMovies: () -> Unit
 ) {
     val focusState by viewModel.focusState.collectAsStateWithLifecycle()
     val scrollToTopTrigger by viewModel.scrollToTopTrigger.collectAsStateWithLifecycle()
@@ -564,7 +572,8 @@ private fun ClassicHomeRoute(
         onHeroPlay = onPlayItem,
         onOpenGenre = onOpenGenre,
         onOpenAddons = onOpenAddons,
-        onOpenAbout = onOpenAbout,
+        onOpenCollection = onOpenCollection,
+        onOpenMovies = onOpenMovies,
         onContinueWatchingPlay = onContinueWatchingPlay,
         onHeroToggleLibrary = remember(viewModel) {
             { item: MetaPreview -> viewModel.openPosterListPicker(item, item.sourceAddonBaseUrl) }

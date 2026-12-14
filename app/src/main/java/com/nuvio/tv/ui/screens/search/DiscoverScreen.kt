@@ -1,6 +1,10 @@
 package com.nuvio.tv.ui.screens.search
 
 import com.nuvio.tv.ui.theme.CinemaGlyphs
+import com.nuvio.tv.ui.theme.CinemaTokens
+import com.nuvio.tv.ui.theme.LocalCinemaStyle
+import com.nuvio.tv.ui.screens.library.LibraryPoster
+import com.nuvio.tv.ui.screens.library.LibraryTop
 
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.screens.home.HeroBackdropState
@@ -52,7 +56,8 @@ fun DiscoverScreen(
     var restoreDiscoverFocus by rememberSaveable { mutableStateOf(false) }
     var pendingDiscoverRestoreOnResume by rememberSaveable { mutableStateOf(false) }
 
-    val posterCardStyle = remember(uiState.posterCardWidthDp, uiState.posterCardCornerRadiusDp) {
+    val cinema = LocalCinemaStyle.current
+    val posterCardStyle = if (cinema) LibraryPoster else remember(uiState.posterCardWidthDp, uiState.posterCardCornerRadiusDp) {
         val computedHeightDp = (uiState.posterCardWidthDp * 1.5f).roundToInt()
         PosterCardStyle(
             width = uiState.posterCardWidthDp.dp,
@@ -84,7 +89,7 @@ fun DiscoverScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(NuvioTheme.colors.Background)
+            .background(if (cinema) CinemaTokens.Page else NuvioTheme.colors.Background)
     ) {
         if (uiState.discoverLocation == DiscoverLocation.OFF) {
             EmptyScreenState(
@@ -131,7 +136,7 @@ fun DiscoverScreen(
                 onItemLongPress = { item, addonBaseUrl ->
                     viewModel.posterOptions.show(item, addonBaseUrl)
                 },
-                modifier = Modifier.padding(top = NuvioTheme.spacing.lg)
+                modifier = Modifier.padding(top = if (cinema && !showBuiltInHeader) LibraryTop else NuvioTheme.spacing.lg)
             )
         }
 

@@ -4,9 +4,9 @@ import com.nuvio.tv.ui.theme.CinemaGlyphs
 
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -81,7 +81,8 @@ import com.nuvio.tv.R
 import com.nuvio.tv.data.local.InternalPlayerEngine
 import com.nuvio.tv.domain.model.StreamBadge
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
-import com.nuvio.tv.ui.theme.CinemaIcons
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import com.nuvio.tv.ui.theme.CinemaTokens
 import com.nuvio.tv.ui.util.localizeEpisodeTitle
 import kotlinx.coroutines.delay
@@ -115,18 +116,22 @@ internal val CinemaPillLift = 155.dp
 
 /** From the bottom of the screen to the bottom of the times. */
 private val TimelineBottom = 63.dp
+// Transport segments are painted side by side, so transparency does not stack.
+private val Played = Color(0xFFF4F4F4).copy(alpha = 0.56f)
+private val Buffered = Color(0xFFEBEBEB).copy(alpha = 0.40f)
+private val Remaining = Color(0xFFECECEC).copy(alpha = 0.26f)
 private val ControlFill = Color(0xD1202121)
 private val ControlOpen = Color(0xE6787979)
-private val RiseEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
 
 private enum class PlayerMenu { SUBTITLES, AUDIO, MORE }
 
 /**
  * Title and round buttons above the time line. OK on the time line plays and pauses, so it is where
- * focus starts; up goes to the buttons and from there to the skip pill; down hides everything.
+ * focus starts; up goes to the buttons and from there to the skip pill; down opens the player trays.
  */
 @Composable
 internal fun CinemaPlayerControls(
+    onResumeTitle: (com.nuvio.tv.domain.model.WatchProgress) -> Unit,
     uiState: PlayerUiState,
     badges: List<StreamBadge>,
     viewModel: PlayerViewModel,
@@ -139,11 +144,11 @@ internal fun CinemaPlayerControls(
     val timeline = viewModel.playbackTimeline.collectAsState()
     val isLive by remember { derivedStateOf { timeline.value.isLive } }
     val firstButton = remember { FocusRequester() }
+    val trayFocus = remember { FocusRequester() }
+    var onTray by remember { mutableStateOf(false) }
     val menuButtons = remember { PlayerMenu.entries.associateWith { FocusRequester() } }
     var scrubbing by remember { mutableStateOf(false) }
     var onButtons by remember { mutableStateOf(false) }
-    val rise = remember { Animatable(1f) }
-    LaunchedEffect(Unit) { rise.animateTo(0f, tween(250, easing = RiseEasing)) }
 
     val menu = when {
         uiState.showMoreDialog -> PlayerMenu.MORE
@@ -166,8 +171,7 @@ internal fun CinemaPlayerControls(
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(
             modifier = modifier
-                .graphicsLayer { translationY = rise.value * 8.dp.toPx() }
-                .padding(start = CinemaTokens.SideMargin, end = CinemaTokens.SideMargin, bottom = TimelineBottom)
+                .padding(start = CinemaTokens.SideMargin, end = CinemaTokens.SideMargin, bottom = if (isLive) TimelineBottom else 0.dp)
         ) {
             val titleAlpha = animateFloatAsState(if (scrubbing) 0f else 1f, tween(200), label = "playerTitle")
             Row(
@@ -206,13 +210,18 @@ internal fun CinemaPlayerControls(
                     chapters = uiState.chapters,
                     showChapterTitle = uiState.showChapterTitle,
                     paused = !uiState.isPlaying && !uiState.isExoBufferingWithPlayIntent,
-                    dimmed = onButtons || menu != null,
+                    dimmed = onTray || onButtons || menu != null,
                     scrubbing = scrubbing,
                     onScrubbing = { scrubbing = it },
                     focus = scrubberFocus,
                     playPauseFocus = playPauseFocus,
                     actions = actions,
-                    onUp = { firstButton.tryFocus() }
+                    onUp = { firstButton.tryFocus() },
+                    onDown = { trayFocus.tryFocus() }
+                )
+                PlayerTrays(
+                    uiState, viewModel, trayFocus, scrubberFocus, onResumeTitle,
+                    modifier = Modifier.onFocusChanged { onTray = it.hasFocus }
                 )
             }
         }
@@ -234,22 +243,29 @@ private fun PlayerTitle(uiState: PlayerUiState, badges: List<StreamBadge>, modif
         } else {
             ""
         }
-        if (line.isNotEmpty() || badges.isNotEmpty()) {
+        val metadata = listOfNotNull(
+            line.takeIf { it.isNotBlank() } ?: uiState.releaseYear?.takeIf { it.isNotBlank() },
+            uiState.currentStreamAddonName?.takeIf { it.isNotBlank() },
+            "HDR".takeIf { uiState.isHdrVideo && badges.isEmpty() },
+            "${uiState.playbackSpeed}×".takeIf { uiState.playbackSpeed != 1f }
+        ).joinToString("  ·  ")
+        if (metadata.isNotEmpty() || badges.isNotEmpty()) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (line.isNotEmpty()) {
+                if (metadata.isNotEmpty()) {
                     Text(
-                        text = line,
+                        text = metadata,
                         style = TextStyle(fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium),
                         color = Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
+                        modifier = Modifier.weight(1f, fill = false).background(ControlFill, CircleShape)
+                            .padding(horizontal = 10.dp, vertical = 3.dp)
                     )
                 }
-                if (badges.isNotEmpty()) PlayerBadges(badges = badges)
+                if (badges.isNotEmpty()) PlayerBadges(badges = badges, modifier = Modifier.widthIn(max = 220.dp))
             }
         }
         Text(
@@ -289,17 +305,17 @@ private fun RoundButtons(
             )
         }
         RoundButton(
-            CinemaIcons.Layers,
+            CinemaGlyphs.Layers,
             stringResource(R.string.cd_sources),
             actions.sources,
             Modifier.focusRequester(firstFocus).then(keys)
         )
         if (uiState.currentSeason != null && uiState.currentEpisode != null) {
-            RoundButton(CinemaIcons.Episodes, stringResource(R.string.cd_episodes), actions.episodes, keys)
+            RoundButton(CinemaGlyphs.Episodes, stringResource(R.string.cd_episodes), actions.episodes, keys)
         }
         if (uiState.hasSubtitleChoice()) {
             RoundButton(
-                CinemaIcons.Captions,
+                CinemaGlyphs.Captions,
                 stringResource(R.string.cd_subtitles),
                 actions.subtitles,
                 Modifier.focusRequester(menuFocus.getValue(PlayerMenu.SUBTITLES)).then(keys),
@@ -309,7 +325,7 @@ private fun RoundButtons(
         }
         if (uiState.audioTracks.isNotEmpty()) {
             RoundButton(
-                CinemaIcons.AudioRing,
+                CinemaGlyphs.AudioRing,
                 stringResource(R.string.cd_audio_tracks),
                 actions.audio,
                 Modifier.focusRequester(menuFocus.getValue(PlayerMenu.AUDIO)).then(keys),
@@ -317,7 +333,7 @@ private fun RoundButtons(
             )
         }
         RoundButton(
-            CinemaIcons.More,
+            CinemaGlyphs.More,
             stringResource(R.string.cd_more_actions),
             actions.more,
             Modifier.focusRequester(menuFocus.getValue(PlayerMenu.MORE)).then(keys),
@@ -343,7 +359,7 @@ internal fun CinemaMoreMenu(
     var speeds by remember { mutableStateOf(false) }
     LaunchedEffect(open) { if (open) speeds = false }
     BackHandler(enabled = open && speeds) { speeds = false }
-    val grow = animateFloatAsState(if (open) 1f else 0f, tween(if (open) 220 else 160), label = "moreMenu")
+    val grow = animateFloatAsState(if (open) 1f else 0f, if (open) CinemaTokens.menuOpen else CinemaTokens.menuClose, label = "moreMenu")
     val showing by remember { derivedStateOf { grow.value > 0f } }
     if (!open && !showing) return
 
@@ -441,7 +457,8 @@ private fun Scrubber(
     focus: FocusRequester,
     playPauseFocus: FocusRequester,
     actions: CinemaPlayerActions,
-    onUp: () -> Unit
+    onUp: () -> Unit,
+    onDown: () -> Unit
 ) {
     val timeline by viewModel.playbackTimeline.collectAsState()
     val label = stringResource(R.string.cd_seek_bar)
@@ -456,7 +473,9 @@ private fun Scrubber(
         }
     }
     Timeline(
+        viewModel = viewModel,
         positionMs = timeline.currentPosition,
+        bufferedMs = timeline.bufferedPosition,
         durationMs = duration,
         chapters = chapters,
         showChapterTitle = showChapterTitle,
@@ -494,11 +513,11 @@ private fun Scrubber(
                         true
                     }
                     KeyEvent.KEYCODE_DPAD_UP -> {
-                        if (down) onUp()
+                        if (down) { onScrubbing(false); onUp() }
                         true
                     }
                     KeyEvent.KEYCODE_DPAD_DOWN -> {
-                        if (down) act.hide()
+                        if (down) { onScrubbing(false); onDown() }
                         true
                     }
                     else -> false
@@ -529,11 +548,13 @@ internal fun CinemaSeekTimeline(viewModel: PlayerViewModel, chapters: List<Playe
                 .padding(start = CinemaTokens.SideMargin, end = CinemaTokens.SideMargin, bottom = TimelineBottom)
         ) {
             Timeline(
+                viewModel = viewModel,
                 positionMs = timeline.currentPosition,
+                bufferedMs = timeline.bufferedPosition,
                 durationMs = timeline.duration,
                 chapters = chapters,
                 showChapterTitle = showChapterTitle,
-                paused = false,
+                paused = !viewModel.uiState.value.isPlaying,
                 dimmed = false,
                 scrubbing = true,
                 modifier = Modifier
@@ -545,7 +566,9 @@ internal fun CinemaSeekTimeline(viewModel: PlayerViewModel, chapters: List<Playe
 /** A thick quiet bar with a thin white head; the elapsed time travels under the head. */
 @Composable
 private fun Timeline(
+    viewModel: PlayerViewModel,
     positionMs: Long,
+    bufferedMs: Long,
     durationMs: Long,
     chapters: List<PlayerChapter>,
     showChapterTitle: Boolean,
@@ -555,10 +578,16 @@ private fun Timeline(
     modifier: Modifier
 ) {
     val progress = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
-    val headTop = animateDpAsState(if (scrubbing) (-14.5).dp else (-1.5).dp, tween(150), label = "playhead")
-    val headHeight = animateDpAsState(if (scrubbing) 23.dp else 10.dp, tween(150), label = "playheadHeight")
+    val playedMs = if (scrubbing && viewModel.uiState.value.pendingPreviewSeekPosition != null) {
+        viewModel.controller.currentPlaybackPositionMs() ?: positionMs
+    } else positionMs
+    val segments = cinemaTransportSegments(playedMs, bufferedMs, durationMs)
+    val headHeight = animateDpAsState(
+        if (scrubbing) 19.dp else if (dimmed) 7.dp else 8.dp, tween(150), label = "playheadHeight"
+    )
     val timesAlpha = animateFloatAsState(if (dimmed) 0.5f else 1f, tween(150), label = "playerTimes")
     Column(Modifier.fillMaxWidth()) {
+        if (scrubbing && durationMs > 0L) CinemaScrubPreview(viewModel, positionMs, progress)
         Box(
             modifier
                 .fillMaxWidth()
@@ -567,12 +596,15 @@ private fun Timeline(
                     val bar = Path().apply {
                         addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(size.height / 2f)))
                     }
-                    val mark = 1.dp.toPx()
+                    val mark = (if (dimmed) 0.5.dp else 1.dp).toPx().coerceAtLeast(1f)
                     val at = size.width * progress
                     onDrawBehind {
                         clipPath(bar) {
-                            drawRect(Color.White.copy(alpha = 0.24f))
-                            drawRect(Color.White.copy(alpha = 0.24f), size = Size(at, size.height))
+                            val played = size.width * segments.played
+                            val buffered = size.width * segments.buffered
+                            drawRect(if (dimmed) Buffered else Played, size = Size(played, size.height))
+                            drawRect(Buffered, Offset(played, 0f), Size(buffered - played, size.height))
+                            drawRect(Remaining, Offset(buffered, 0f), Size(size.width - buffered, size.height))
                             if (durationMs > 0) {
                                 for (chapter in chapters) {
                                     val x = size.width * (chapter.startMs.toFloat() / durationMs)
@@ -588,7 +620,8 @@ private fun Timeline(
                         }
                         drawRect(
                             Color.White,
-                            Offset((at - mark / 2f).coerceIn(0f, size.width - mark), headTop.value.toPx()),
+                            Offset((at - mark / 2f).coerceIn(0f, (size.width - mark).coerceAtLeast(0f)),
+                                if (scrubbing) size.height - headHeight.value.toPx() else (size.height - headHeight.value.toPx()) / 2f),
                             Size(mark, headHeight.value.toPx())
                         )
                     }
@@ -605,15 +638,15 @@ private fun Timeline(
                 // Centred under the head, and never over the ends.
                 modifier = Modifier.layout { measurable, constraints ->
                     val text = measurable.measure(constraints.copy(minWidth = 0))
-                    val x = (constraints.maxWidth * progress - 18.dp.toPx())
-                        .coerceIn(3.dp.toPx(), (constraints.maxWidth - 100.dp.toPx()).coerceAtLeast(3.dp.toPx()))
+                    val x = (constraints.maxWidth * progress - text.width / 2f)
+                        .coerceIn(3.dp.toPx(), (constraints.maxWidth - text.width - 76.dp.toPx()).coerceAtLeast(3.dp.toPx()))
                     layout(constraints.maxWidth, text.height) { text.place(x.toInt(), 0) }
                 },
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(formatTime(positionMs), style = TimeText, color = Color.White, maxLines = 1)
-                if (paused) Icon(CinemaIcons.PauseRing, null, Modifier.size(15.dp), tint = Color.White)
+                if (paused) Icon(CinemaGlyphs.PauseRing, null, Modifier.size(15.dp), tint = Color.White)
             }
             if (showChapterTitle) {
                 val index = PlayerChapters.indexAt(chapters, positionMs)
@@ -658,11 +691,22 @@ private fun RoundButton(
     onLongClick: (() -> Unit)? = null,
     open: Boolean = false
 ) {
+    val interactions = remember { MutableInteractionSource() }
+    val pressed by interactions.collectIsPressedAsState()
+    var focused by remember { mutableStateOf(false) }
+    val lift = animateFloatAsState(
+        if (pressed) CinemaTokens.PRESSED_SCALE else if (focused) 1.12f else 1f,
+        if (pressed) CinemaTokens.cardPress(true) else CinemaTokens.buttonFocus(focused),
+        label = "playerPill"
+    )
     Surface(
         onClick = onClick,
         onLongClick = onLongClick,
+        interactionSource = interactions,
         modifier = modifier
-            .size(33.dp)
+            .height(33.dp).widthIn(min = 33.dp, max = 140.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .graphicsLayer { scaleX = lift.value; scaleY = lift.value }
             .then(if (open) Modifier else Modifier.border(0.75.dp, Color.White.copy(alpha = 0.07f), CircleShape)),
         shape = ClickableSurfaceDefaults.shape(CircleShape),
         colors = ClickableSurfaceDefaults.colors(
@@ -673,9 +717,20 @@ private fun RoundButton(
             pressedContainerColor = CinemaTokens.GlassFocused,
             pressedContentColor = CinemaTokens.TextOnLight
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.12f)
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f, pressedScale = 1f)
     ) {
-        Icon(icon, contentDescription = label, modifier = Modifier.size(16.dp).align(Alignment.Center))
+        Row(
+            Modifier.align(Alignment.Center).animateContentSize(
+                androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 150f)
+            ).padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(icon, contentDescription = label, modifier = Modifier.size(16.dp))
+            if (focused && (icon == CinemaGlyphs.Layers || icon == CinemaGlyphs.Episodes)) {
+                Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
 

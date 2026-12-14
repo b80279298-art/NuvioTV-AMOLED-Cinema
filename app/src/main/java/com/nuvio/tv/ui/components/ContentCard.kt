@@ -252,11 +252,10 @@ fun ContentCard(
         } else {
             baseCardWidth
         }
-        val imageRequestCardWidth = if (effectiveExpandEnabled && isBackdropExpanded) {
-            maxRequestCardWidth
-        } else {
-            baseCardWidth
-        }
+        // Always decode at the card's largest width so the request (and its memory-cache key) stays
+        // the same whether the card is focused/expanded or not. Otherwise a big card re-decoded the
+        // same image every time it gained focus, which flashed on every scroll past it.
+        val imageRequestCardWidth = maxRequestCardWidth
         val requestWidthPx = remember(imageRequestCardWidth, density) {
             with(density) { imageRequestCardWidth.roundToPx() }.coerceAtLeast(1)
         }

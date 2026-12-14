@@ -114,13 +114,13 @@ class HomeViewModel @Inject constructor(
         internal const val TAG = "HomeViewModel"
         internal const val STARTUP_GRACE_PERIOD_MS = 1_500L
         internal const val CONTINUE_WATCHING_ENRICHMENT_GRACE_PERIOD_MS = 1_000L
-        internal const val STARTUP_FLUSH_DEADLINE_MS = 800L
-        internal const val STARTUP_FLUSH_FIRST_SUCCESS_WINDOW_MS = 250L
+        internal const val STARTUP_FLUSH_DEADLINE_MS = 500L
+        internal const val STARTUP_FLUSH_FIRST_SUCCESS_WINDOW_MS = 100L
         private const val CONTINUE_WATCHING_WINDOW_MS = 30L * 24 * 60 * 60 * 1000
         private const val MAX_RECENT_PROGRESS_ITEMS = 300
         private const val MAX_NEXT_UP_LOOKUPS = 24
         private const val MAX_NEXT_UP_CONCURRENCY = 4
-        private const val MAX_CATALOG_LOAD_CONCURRENCY = 3
+        private const val MAX_CATALOG_LOAD_CONCURRENCY = 5
 
         /** How long a home catalog is left alone before a return to Home re-requests it. */
         private const val HOME_CATALOG_REFRESH_TTL_MS = 15L * 60L * 1000L

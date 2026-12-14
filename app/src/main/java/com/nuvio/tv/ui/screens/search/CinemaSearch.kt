@@ -8,7 +8,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.ui.geometry.CornerRadius
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -33,6 +32,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
@@ -58,6 +58,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.nativeCanvas
+import com.nuvio.tv.ui.components.CinemaShadow
+import com.nuvio.tv.ui.components.shadowRoom
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -131,7 +135,7 @@ private val PlateFocused = Color(0xFF58595A)
 private val Chosen = Color(0xFF4A4C4B)
 private val Lit = Color(0xFFE8E8E8)
 private val Hairline = Color(0xFF515352)
-private val Settle = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
+private val keyboardMotion = CinemaTokens.searchKeyboard
 
 private val SearchPoster = PosterCardStyle(
     width = 130.dp,
@@ -268,7 +272,7 @@ internal fun CinemaSearchPage(
     BackHandler(enabled = !keysShown) { backToKeys() }
     BackHandler(enabled = listening) { act.onCancelVoice() }
 
-    val away = animateFloatAsState(if (keysShown) 0f else 1f, tween(500, easing = Settle), label = "searchKeys")
+    val away = animateFloatAsState(if (keysShown) 0f else 1f, keyboardMotion, label = "searchKeys")
     val direction = if (isRtlLayout()) -1 else 1
     val listState = rememberLazyListState()
     val density = LocalDensity.current
@@ -294,7 +298,7 @@ internal fun CinemaSearchPage(
         var top = 0f
         repeat(index) { top += firstHeights.getOrElse(it) { rowHeight } }
         val distance = with(density) { (target - top).dp.toPx() } - listState.firstVisibleItemScrollOffset
-        if (distance != 0f) listState.animateScrollBy(distance, CinemaTokens.rowScroll)
+        if (distance != 0f) listState.animateScrollBy(distance, CinemaTokens.homeScroll)
     }
 
     Box(
@@ -520,7 +524,26 @@ private fun startKey() =
 private fun endKey() =
     if (isRtlLayout()) AndroidKeyEvent.KEYCODE_DPAD_LEFT else AndroidKeyEvent.KEYCODE_DPAD_RIGHT
 
-/** A plate that turns light under focus. */
+/** Compact controls use their own rounded outline instead of a poster-sized shadow. */
+private fun Modifier.searchShadow(shape: RoundedCornerShape, fill: Color, platter: Boolean = false): Modifier {
+    if (fill.alpha == 0f) return this
+    if (android.os.Build.VERSION.SDK_INT < 28) return graphicsLayer {
+        this.shape = shape
+        shadowElevation = (if (platter) 8.dp else 4.dp).toPx()
+        clip = false
+    }
+    return drawWithCache {
+        val radius = shape.topStart.toPx(size, this).coerceAtMost(size.height / 2f)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.BLACK
+            setShadowLayer((if (platter) 24.dp else 8.dp).toPx(), 0f, 2.dp.toPx(), 0x66000000)
+        }
+        onDrawBehind {
+            drawContext.canvas.nativeCanvas.drawRoundRect(0f, 0f, size.width, size.height, radius, radius, paint)
+        }
+    }
+}
+
 @Composable
 private fun Plate(
     requester: FocusRequester,
@@ -535,12 +558,15 @@ private fun Plate(
     content: @Composable BoxScope.(focused: Boolean) -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
+    val fill = if (focused) focusedColor else rest
     LightweightBoxCard(
         onClick = onClick,
         shape = shape,
-        containerColor = if (focused) focusedColor else rest,
+        containerColor = fill,
+        cinemaCustomShadow = true,
         cinemaScale = scale,
         modifier = modifier
+            .searchShadow(shape, fill)
             .onFocusChanged {
                 if (focused != it.isFocused) {
                     focused = it.isFocused
@@ -832,8 +858,8 @@ private fun BrowseRow(
 private fun SearchRow(gap: Dp = CinemaTokens.CardGap, content: LazyListScope.() -> Unit) {
     CompositionLocalProvider(LocalBringIntoViewSpec provides rememberCinemaRowSpec()) {
         LazyRow(
-            modifier = Modifier.fillMaxWidth().focusGroup(),
-            contentPadding = PaddingValues(horizontal = CinemaTokens.SideMargin),
+            modifier = Modifier.fillMaxWidth().shadowRoom(CinemaShadow.Room).focusGroup(),
+            contentPadding = PaddingValues(start = CinemaTokens.SideMargin, end = CinemaTokens.SideMargin, bottom = CinemaShadow.Room),
             horizontalArrangement = Arrangement.spacedBy(gap),
             content = content
         )
@@ -1004,7 +1030,7 @@ private fun Pill(
         rest = Plate,
         focusedColor = Lit,
         scale = 1.06f,
-        modifier = modifier.then(rememberHoldKeys(onHold)).height(SearchSize.Pill)
+        modifier = modifier.then(rememberHoldKeys(onHold)).widthIn(max = 480.dp).height(SearchSize.Pill)
     ) { focused ->
         Row(
             Modifier.align(Alignment.Center).padding(start = 9.dp, end = 10.dp),
@@ -1022,6 +1048,7 @@ private fun Pill(
                     }
                 },
                 style = PillText,
+                overflow = TextOverflow.Ellipsis,
                 color = if (span == null) strong else if (focused) Color(0xFF555555) else Color(0xFF8F9190),
                 maxLines = 1
             )
@@ -1046,7 +1073,8 @@ private fun Filters(
         Row(
             modifier
                 .height(39.dp)
-                .background(Color.Black.copy(alpha = 0.1f), RoundedCornerShape(19.5.dp))
+                .searchShadow(RoundedCornerShape(19.5.dp), CinemaTokens.RowFill, platter = true)
+                .background(CinemaTokens.RowFill, RoundedCornerShape(19.5.dp))
                 .padding(3.dp)
                 .focusGroup()
         ) {

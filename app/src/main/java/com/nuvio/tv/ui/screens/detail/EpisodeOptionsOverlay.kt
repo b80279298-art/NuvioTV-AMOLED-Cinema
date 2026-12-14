@@ -68,7 +68,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import com.nuvio.tv.ui.components.NuvioDialogWindow
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
@@ -339,7 +339,7 @@ internal fun EpisodeOptionsOverlay(
         }
     }
 
-    Dialog(
+    NuvioDialogWindow(
         onDismissRequest = {
             if (ratingPageVisible) showRating = false else onDismiss()
         },

@@ -29,7 +29,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import com.nuvio.tv.ui.components.NuvioDialogWindow
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Border
@@ -105,7 +105,7 @@ private fun RewatchQuestion(
         allowDeclineFocus = true
     }
 
-    Dialog(
+    NuvioDialogWindow(
         onDismissRequest = onLeave,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {

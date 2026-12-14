@@ -82,6 +82,8 @@ fun SourceStatusFilterChip(
 
     val textColor = when {
         isError -> NuvioTheme.colors.Error
+        cinema && isFocused -> CinemaTokens.TextOnLight
+        cinema && isSelected -> Color.White
         isFocused || isSelected -> NuvioTheme.colors.OnSecondary
         else -> NuvioTheme.colors.TextSecondary
     }
@@ -103,9 +105,9 @@ fun SourceStatusFilterChip(
             },
         colors = FilterChipDefaults.colors(
             containerColor = if (shouldUseNormalColors) (if (cinema) CinemaTokens.GlassFill else NuvioTheme.colors.BackgroundCard) else NuvioTheme.colors.Error.copy(alpha = 0.05f),
-            focusedContainerColor = if (shouldUseNormalColors) NuvioTheme.colors.Secondary else NuvioTheme.colors.Error.copy(alpha = 0.08f),
-            selectedContainerColor = if (shouldUseNormalColors) (if (cinema) Color.White.copy(alpha = 0.85f) else NuvioTheme.colors.Secondary) else NuvioTheme.colors.Error.copy(alpha = 0.07f),
-            focusedSelectedContainerColor = if (shouldUseNormalColors) NuvioTheme.colors.Secondary else NuvioTheme.colors.Error.copy(alpha = 0.09f),
+            focusedContainerColor = if (shouldUseNormalColors) (if (cinema) CinemaTokens.GlassFocused else NuvioTheme.colors.Secondary) else NuvioTheme.colors.Error.copy(alpha = 0.08f),
+            selectedContainerColor = if (shouldUseNormalColors) (if (cinema) CinemaTokens.GlassFillStrong else NuvioTheme.colors.Secondary) else NuvioTheme.colors.Error.copy(alpha = 0.07f),
+            focusedSelectedContainerColor = if (shouldUseNormalColors) (if (cinema) CinemaTokens.GlassFocused else NuvioTheme.colors.Secondary) else NuvioTheme.colors.Error.copy(alpha = 0.09f),
             contentColor = textColor,
             focusedContentColor = textColor,
             selectedContentColor = textColor,
@@ -127,7 +129,7 @@ fun SourceStatusFilterChip(
                 shape = RoundedCornerShape(20.dp)
             ),
             selectedBorder = Border(
-                border = BorderStroke(NuvioTheme.spacing.hairline, if (isError) NuvioTheme.colors.Error.copy(alpha = 0.75f) else NuvioTheme.colors.Primary),
+                border = BorderStroke(NuvioTheme.spacing.hairline, if (isError) NuvioTheme.colors.Error.copy(alpha = 0.75f) else if (cinema) Color.Transparent else NuvioTheme.colors.Primary),
                 shape = RoundedCornerShape(20.dp)
             ),
             focusedSelectedBorder = Border(

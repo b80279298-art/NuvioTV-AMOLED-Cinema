@@ -139,10 +139,11 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun newImageLoader(context: android.content.Context): ImageLoader {
+        val lean = com.nuvio.tv.ui.theme.CinemaDevice.isLowEnd(context)
         val imageOkHttpClient by lazy {
             val imageDispatcher = okhttp3.Dispatcher().apply {
-                maxRequests = 32
-                maxRequestsPerHost = 16
+                maxRequests = if (lean) 12 else 32
+                maxRequestsPerHost = if (lean) 6 else 16
             }
             OkHttpClient.Builder()
                 .dispatcher(imageDispatcher)
@@ -150,7 +151,9 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
                 .socketFactory(NoDelaySocketFactory)
                 .connectTimeout(4, TimeUnit.SECONDS)
                 .readTimeout(5, TimeUnit.SECONDS)
-                .callTimeout(8, TimeUnit.SECONDS)
+                // Room for the one slow-path retry below to use longer timeouts; without
+                // this the whole call was capped at 8s and the retry was cut off.
+                .callTimeout(20, TimeUnit.SECONDS)
                 .addInterceptor(PlexArtworkInterceptor { if (::plexArtworkSigner.isInitialized) plexArtworkSigner.get() else null })
                 .addNetworkInterceptor(PlexArtworkInterceptor.Token { if (::plexArtworkSigner.isInitialized) plexArtworkSigner.get() else null })
                 .addInterceptor(SiloArtworkInterceptor({ if (::siloArtworkRefresher.isInitialized) siloArtworkRefresher.get() else null }))
@@ -158,8 +161,11 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
                     try {
                         chain.proceed(chain.request())
                     } catch (e: java.net.SocketTimeoutException) {
-                        chain.withConnectTimeout(3, TimeUnit.SECONDS)
-                            .withReadTimeout(4, TimeUnit.SECONDS)
+                        // A picture that timed out on a slow network needs MORE time on the
+                        // second try, not less. The old retry shortened the timeouts, so a
+                        // slow picture failed again and stayed blank.
+                        chain.withConnectTimeout(6, TimeUnit.SECONDS)
+                            .withReadTimeout(10, TimeUnit.SECONDS)
                             .proceed(chain.request())
                     }
                 }
@@ -222,14 +228,14 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
             .diskCache {
                 DiskCache.Builder()
                     .directory(cacheDir.resolve("image_cache").toOkioPath())
-                    .maxSizeBytes(200L * 1024 * 1024)
+                    .maxSizeBytes(com.nuvio.tv.core.DiskCacheBudget.ARTWORK)
                     .build()
             }
             .crossfade(false)
             .precision(coil3.size.Precision.INEXACT)
             .allowHardware(false)
             .allowRgb565(imagePerformancePreferences.rgb565Enabled)
-            .bitmapFactoryMaxParallelism(4)
+            .bitmapFactoryMaxParallelism(if (lean) 2 else 4)
             .build()
     }
 }

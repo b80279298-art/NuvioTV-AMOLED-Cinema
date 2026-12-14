@@ -1,6 +1,8 @@
 package com.nuvio.tv.ui.screens.calendar
 
 import com.nuvio.tv.ui.theme.CinemaGlyphs
+import com.nuvio.tv.ui.theme.LocalCinemaStyle
+import com.nuvio.tv.ui.theme.CinemaTokens
 
 import android.text.format.DateFormat
 import androidx.compose.animation.core.Animatable
@@ -153,7 +155,7 @@ internal fun CalendarMonthView(
             .fillMaxSize()
             .dpadRepeatThrottle()
             .restoreFocus(focusMemory) { cellRequesters[currentSelectedDate] }
-            .padding(start = NuvioTheme.spacing.xxxl, end = NuvioTheme.spacing.xxxl, bottom = NuvioTheme.spacing.xl),
+            .padding(start = if (LocalCinemaStyle.current) CinemaTokens.SideMargin else NuvioTheme.spacing.xxxl, end = if (LocalCinemaStyle.current) CinemaTokens.SideMargin else NuvioTheme.spacing.xxxl, bottom = NuvioTheme.spacing.xl),
         horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xl)
     ) {
         Column(
@@ -391,16 +393,19 @@ private fun RowScope.MonthCell(
     onClick: (CalendarMonthCell) -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
+    val cinema = LocalCinemaStyle.current
     val scale by animateFloatAsState(
         targetValue = if (focused) CELL_FOCUS_SCALE else 1f,
-        animationSpec = NuvioMotion.focusTween(),
+        animationSpec = if (cinema) CinemaTokens.cardFocus(focused) else NuvioMotion.focusTween(),
         label = "calendarCellScale"
     )
     val shape = remember { RoundedCornerShape(10.dp) }
     val selectedColor = NuvioTheme.focusRing.solidColor
     val containerColor = when {
+        focused && cinema -> CinemaTokens.GlassFillStrong
         focused -> NuvioTheme.colors.FocusBackground
         !cell.inMonth -> Color.Transparent
+        cinema -> if (cell.day != null) CinemaTokens.RowFill else CinemaTokens.GlassFill
         cell.day != null -> NuvioTheme.colors.BackgroundCard
         else -> NuvioTheme.colors.BackgroundCard.copy(alpha = 0.45f)
     }

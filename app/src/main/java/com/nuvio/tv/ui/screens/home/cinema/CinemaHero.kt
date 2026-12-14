@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.screens.home.cinema
 
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.draw.drawWithContent
 import kotlin.math.roundToInt
 import coil3.toBitmap
 import coil3.transform.Transformation
@@ -59,8 +60,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.animation.core.CubicBezierEasing
-import com.nuvio.tv.ui.theme.CinemaIcons
+import com.nuvio.tv.ui.theme.CinemaGlyphs
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -96,6 +96,9 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.MetaPreview
+import com.nuvio.tv.core.player.BackgroundTrailerRequest
+import com.nuvio.tv.core.player.LocalBackgroundTrailerController
+import com.nuvio.tv.ui.components.BackgroundTrailerRequestEffect
 import com.nuvio.tv.ui.components.glass
 import com.nuvio.tv.ui.components.heroAgeRatingBadgeText
 import com.nuvio.tv.ui.theme.CinemaDevice
@@ -109,7 +112,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.runtime.snapshotFlow
 
-private const val AUTO_ADVANCE_MS = 8_000L
+internal const val CINEMA_PREVIEW_OWNER = "cinema_home_hero"
+private const val AUTO_ADVANCE_MS = 10_000L
 /** How far a banner picture travels while the edge between two of them crosses the screen. */
 private const val PICTURE_DRIFT = 0.19f
 private const val BACKDROP_REQUEST_WIDTH = 1280
@@ -129,6 +133,7 @@ class CinemaProfile(
     val colorHex: String,
     val avatarImageUrl: String?,
     val avatarId: String?,
+    val defaultImage: String?,
     val onChooseAvatar: (String?) -> Unit,
     val onSwitch: () -> Unit,
     val onOpenSidebar: () -> Unit
@@ -186,6 +191,8 @@ internal fun CinemaHero(
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val profile = LocalCinemaProfile.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val trailerController = LocalBackgroundTrailerController.current
+    var trailerReady by remember(item.id) { mutableStateOf(false) }
 
     val latestItem by rememberUpdatedState(item)
     val latestOnPlay by rememberUpdatedState(onPlay)
@@ -195,6 +202,31 @@ internal fun CinemaHero(
     val latestOnActiveItemChanged by rememberUpdatedState(onActiveItemChanged)
 
     LaunchedEffect(index, items) { latestOnActiveItemChanged(item) }
+    LaunchedEffect(item.id, focused, selectedButton) {
+        trailerReady = false
+        if (!focused || selectedButton == BUTTON_PROFILE) return@LaunchedEffect
+        delay(500)
+        trailerReady = true
+    }
+    val trailerUrl = remember(item) {
+        (item.trailers.firstNotNullOfOrNull { it.url?.trim()?.takeIf(String::isNotEmpty) }
+            ?: item.trailerUrls.firstOrNull { it.startsWith("http", ignoreCase = true) })
+            ?.takeIf { it.startsWith("http", ignoreCase = true) }
+    }
+    val trailerRequest = remember(item.id, trailerUrl, trailerReady, focused, selectedButton) {
+        if (trailerReady && focused && selectedButton != BUTTON_PROFILE && trailerUrl != null) {
+            BackgroundTrailerRequest(videoUrl = trailerUrl, audioUrl = null, muted = true, alpha = { 1f })
+        } else null
+    }
+    if (trailerController != null) {
+        BackgroundTrailerRequestEffect(trailerController, CINEMA_PREVIEW_OWNER, trailerRequest)
+    }
+    val playing = trailerRequest != null && trailerController?.isRenderingFor(CINEMA_PREVIEW_OWNER) == true
+    val foreground = animateFloatAsState(
+        if (playing && selectedButton == BUTTON_PLAY) 0f else 1f,
+        tween(300, delayMillis = if (playing && selectedButton == BUTTON_PLAY) 3_000 else 0),
+        label = "previewForeground"
+    )
     LaunchedEffect(index, focused) { if (focused) latestOnItemFocus(item) }
     LaunchedEffect(index, focused, items.size, selectedButton == BUTTON_PROFILE) {
         if (!focused || selectedButton == BUTTON_PROFILE || items.size <= 1) return@LaunchedEffect
@@ -281,6 +313,7 @@ internal fun CinemaHero(
                     AndroidKeyEvent.KEYCODE_DPAD_LEFT -> down && move(if (isRtl) 1 else -1)
                     AndroidKeyEvent.KEYCODE_DPAD_UP -> if (down && profile != null && selectedButton != BUTTON_PROFILE) {
                         selectedButton = BUTTON_PROFILE
+                        profile.onOpenSidebar()
                         true
                     } else {
                         false
@@ -318,6 +351,7 @@ internal fun CinemaHero(
                 )
             }
             .graphicsLayer {
+                alpha = foreground.value
                 // Leaves with the picture, which moves a little faster than the rows.
                 translationY = -60.dp.toPx() * scrollFraction.value.coerceAtMost(1f)
             }
@@ -348,15 +382,15 @@ internal fun CinemaHero(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                HeroButton(CinemaIcons.Play, playLabel, focused && selectedButton == BUTTON_PLAY, pressed)
+                HeroButton(CinemaGlyphs.Play, playLabel, focused && selectedButton == BUTTON_PLAY, pressed)
                 HeroButton(
-                    if (inLibrary) CinemaIcons.Tick else CinemaIcons.Plus,
+                    if (inLibrary) CinemaGlyphs.Tick else CinemaGlyphs.Plus,
                     null,
                     focused && selectedButton == BUTTON_LIBRARY,
                     pressed
                 )
-                HeroButton(CinemaIcons.Info, null, focused && selectedButton == BUTTON_DETAILS, pressed)
-                if (items.size > 1) NextArrow(focused && selectedButton == BUTTON_NEXT)
+                HeroButton(CinemaGlyphs.Info, null, focused && selectedButton == BUTTON_DETAILS, pressed)
+                if (items.size > 1) NextArrow(focused && selectedButton == BUTTON_NEXT, pressed)
             }
         }
         if (items.size > 1) {
@@ -477,33 +511,32 @@ private fun HeroButton(icon: ImageVector, label: String?, highlighted: Boolean, 
     }
 }
 
-/** On to the next title: an arrow with no button around it. */
 @Composable
-private fun NextArrow(highlighted: Boolean) {
-    val scale = animateFloatAsState(if (highlighted) 1.3f else 1f, CinemaTokens.cardLift, label = "heroNext")
-    Icon(
-        CinemaIcons.Next,
-        contentDescription = null,
-        tint = if (highlighted) Color.White else Color.White.copy(alpha = 0.85f),
-        modifier = Modifier.size(22.dp).graphicsLayer {
-            scaleX = scale.value
-            scaleY = scale.value
-        }
-    )
+private fun NextArrow(highlighted: Boolean, pressed: Boolean) {
+    CinemaPill(
+        highlighted = highlighted,
+        pressed = highlighted && pressed,
+        modifier = Modifier.width(33.dp)
+    ) { ink ->
+        Icon(CinemaGlyphs.ChevronRight, contentDescription = null, tint = ink, modifier = Modifier.size(17.dp))
+    }
 }
 
 /** Page dots drawn in one canvas; the active one widens without any layout work. */
 @Composable
 private fun PageDots(count: Int, active: Int, modifier: Modifier = Modifier) {
     val dots = count.coerceAtMost(12)
-    val position = animateFloatAsState(active.toFloat(), tween(350), label = "heroDots")
+    // Animate only the old and new dots, including the wrap from the last card to the first.
+    val weights = List(dots) { index ->
+        animateFloatAsState(if (index == active % dots) 1f else 0f, CinemaTokens.heroDot, label = "heroDot")
+    }
     Canvas(modifier.size(width = (dots * 13 + 14).dp, height = 6.dp)) {
         val dot = 6.dp.toPx()
         val extra = 14.dp.toPx()
         val gap = 7.dp.toPx()
         var x = 0f
         for (i in 0 until dots) {
-            val nearness = (1f - kotlin.math.abs(position.value - i)).coerceIn(0f, 1f)
+            val nearness = weights[i].value
             val width = dot + extra * nearness
             drawRoundRect(
                 color = Color.White,
@@ -574,30 +607,34 @@ internal fun CinemaHeroBackdrop(
                     pictures = HeroPictures(picture, pictures.current, if (forward != isRtl) 1 else -1)
                 }
                 expectedNext = next
-                if (slide.value < 1f) slide.animateTo(1f, tween(900, easing = HeroSlideEase))
+                if (slide.value < 1f) slide.animateTo(1f, CinemaTokens.stage)
                 pictures = HeroPictures(pictures.current, null)
                 // Ready the next one once the change is over, so decoding does not compete with it.
                 if (!next.isNullOrBlank() && next != current) {
-                    delay(600)
-                    load(next)
+                    delay(if (CinemaDevice.isLowEnd(context)) 1800L else 600L)
+                    if (scrollFraction.value <= 0f) load(next)
                 }
             }
     }
 
     val travelPx = with(density) { 337.dp.toPx() }
     val trimPx = with(density) { 60.dp.toPx() }
-    Canvas(modifier.fillMaxSize()) {
+    // Reuse the artwork display list while the shelf moves. Only the clip and
+    // layer position change on vertical scroll, independently of banner slides.
+    Canvas(modifier.fillMaxSize().drawWithContent {
         val fraction = scrollFraction.value
-        val top = -(travelPx * fraction).roundToInt()
-        val bottom = size.height + top - trimPx * fraction.coerceAtMost(1f)
-        if (bottom <= 0f) return@Canvas
+        val bottom = size.height - (travelPx * fraction).roundToInt() - trimPx * fraction.coerceAtMost(1f)
+        if (bottom > 0f) clipRect(bottom = bottom) { this@drawWithContent.drawContent() }
+    }.graphicsLayer {
+        translationY = -(travelPx * scrollFraction.value).roundToInt().toFloat()
+    }) {
         val target = IntSize(size.width.roundToInt(), size.height.roundToInt())
         val progress = slide.value.coerceIn(0f, 1f)
         val shown = pictures
         fun part(picture: ImageBitmap?, from: Float, to: Float, shift: Float) {
             if (picture == null || to <= from) return
-            clipRect(from, 0f, to, bottom) {
-                drawImage(picture, dstOffset = IntOffset(shift.roundToInt(), top), dstSize = target)
+            clipRect(from, 0f, to, size.height) {
+                drawImage(picture, dstOffset = IntOffset(shift.roundToInt(), 0), dstSize = target)
             }
         }
         if (progress >= 1f) {
@@ -613,7 +650,6 @@ internal fun CinemaHeroBackdrop(
     }
 }
 
-private val HeroSlideEase = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
 private const val HERO_SHADE = 0xFF08090B.toInt()
 
 /** Crops the picture to the screen's shape and paints the shading the text and rows sit on. */

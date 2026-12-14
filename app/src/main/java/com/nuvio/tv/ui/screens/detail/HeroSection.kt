@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import com.nuvio.tv.ui.theme.CinemaIcons
 import com.nuvio.tv.ui.theme.CinemaTokens
 import com.nuvio.tv.ui.theme.LocalCinemaStyle
+import com.nuvio.tv.ui.components.buttonBlur
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -558,7 +559,7 @@ internal fun PlayButton(
             }
         },
         modifier = modifier
-            .then(if (cinema) Modifier.height(33.dp) else Modifier)
+            .then(if (cinema) Modifier.height(33.dp).buttonBlur(RoundedCornerShape(NuvioTheme.spacing.xxl)) else Modifier)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged {
                 if (it.isFocused) {
@@ -680,6 +681,7 @@ private fun ActionIconButtonPainter(
         enabled = enabled,
         modifier = Modifier
             .size(if (cinema) 33.dp else NuvioTheme.spacing.xxxl)
+            .buttonBlur(CircleShape)
             .onFocusChanged { state ->
                 if (state.isFocused) onFocused()
             }
@@ -750,6 +752,7 @@ private fun ActionIconButton(
         modifier = Modifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .size(if (cinema) 33.dp else NuvioTheme.spacing.xxxl)
+            .buttonBlur(CircleShape)
             .onFocusChanged { state ->
                 if (state.isFocused) onFocused()
             }

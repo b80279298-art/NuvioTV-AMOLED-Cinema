@@ -3,6 +3,7 @@ package com.nuvio.tv.ui.screens.home
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.theme.CinemaTokens
+import dev.chrisbanes.haze.hazeSource
 import com.nuvio.tv.ui.components.LocalLibraryMembershipLookup
 import com.nuvio.tv.ui.screens.home.cinema.*
 import androidx.compose.ui.platform.LocalConfiguration
@@ -10,7 +11,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.activity.compose.BackHandler
 import com.nuvio.tv.LocalContentFocusRequester
 import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import com.nuvio.tv.core.player.LocalBackgroundTrailerController
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
@@ -52,6 +56,8 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
 import com.nuvio.tv.ui.util.dpadVerticalFastScroll
+import com.nuvio.tv.ui.util.dpadRepeatThrottle
+import androidx.compose.runtime.saveable.mapSaver
 import com.nuvio.tv.ui.util.asStable
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
@@ -130,8 +136,10 @@ fun ClassicHomeContent(
     onOpenGenre: (genre: String, name: String, colour: Int) -> Unit = { _, _, _ -> },
     onOpenAddon: (addonBaseUrl: String, name: String) -> Unit = { _, _ -> },
     onOpenAddons: () -> Unit = {},
-    onOpenAbout: () -> Unit = {}
+    onOpenCollection: (String, String, String, Int) -> Unit = { _, _, _, _ -> },
+    onOpenMovies: () -> Unit = {}
 ) {
+    val leanHome = cinema && com.nuvio.tv.ui.theme.CinemaDevice.isLowEnd(androidx.compose.ui.platform.LocalContext.current)
     val defaultBringIntoViewSpec = LocalBringIntoViewSpec.current
     val density = LocalDensity.current
     val classicCatalogPosterCardStyle = remember(posterCardStyle, cinema) {
@@ -171,9 +179,6 @@ fun ClassicHomeContent(
         null
     }
 
-    // Nested prefetch: when LazyColumn prefetches a row ahead of scrolling,
-    // pre-compose up to 2 ContentCards in its nested LazyRow across multiple frames.
-    // This spreads the composition work and prevents frame spikes when a new row scrolls in.
     val nestedPrefetchStrategy = remember { LazyListPrefetchStrategy(nestedPrefetchItemCount = 2) }
 
     val scope = rememberCoroutineScope()
@@ -182,12 +187,12 @@ fun ClassicHomeContent(
         initialFirstVisibleItemScrollOffset = focusState.verticalScrollOffset,
         prefetchStrategy = nestedPrefetchStrategy
     )
-    val verticalBringIntoViewSpec = remember(density, defaultBringIntoViewSpec, columnListState) {
+    val verticalBringIntoViewSpec = remember(density, defaultBringIntoViewSpec, columnListState, cinema) {
         val topInsetPx = with(density) { CLASSIC_ROW_HEADER_FOCUS_INSET.toPx() }
         @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
         object : BringIntoViewSpec {
             override val scrollAnimationSpec: AnimationSpec<Float> =
-                defaultBringIntoViewSpec.scrollAnimationSpec
+                if (cinema) CinemaTokens.homeScroll else defaultBringIntoViewSpec.scrollAnimationSpec
 
             override fun calculateScrollDistance(
                 offset: Float,
@@ -242,7 +247,18 @@ fun ClassicHomeContent(
     }
 
     // Store scroll state for each row to persist position during recycling
-    val rowStates = remember { mutableMapOf<String, LazyListState>() }
+    // Back must restore the precise shelf offset before the title shrinks into its poster.
+    val rowStates = rememberSaveable(
+        saver = mapSaver<MutableMap<String, LazyListState>>(
+            save = { rows -> rows.mapValues { (_, state) ->
+                intArrayOf(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset)
+            } },
+            restore = { rows -> rows.mapValuesTo(mutableMapOf()) { (_, value) ->
+                val position = value as IntArray
+                LazyListState(position[0], position[1])
+            } }
+        )
+    ) { mutableMapOf<String, LazyListState>() }
     val rowFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     val rowFocusedItemIndex = remember { mutableMapOf<String, Int>() }
     // Item keys of each row as they were when its focused index was last recorded, so the index
@@ -330,8 +346,8 @@ fun ClassicHomeContent(
         rowStates.keys.retainAll(kept)
         rowFocusRequesters.keys.retainAll(kept)
     }
-    val cinemaKinds = remember(visibleHomeRows, globalLandscape) {
-        if (cinema) cinemaRowKinds(visibleHomeRows, globalLandscape) else emptyList()
+    val cinemaKinds = remember(cinema, visibleHomeRows) {
+        if (cinema) cinemaRowKinds(visibleHomeRows) else emptyList()
     }
 
     DisposableEffect(Unit) {
@@ -422,7 +438,17 @@ fun ClassicHomeContent(
         }
     }
 
-    val handleMetaFocus: (MetaPreview) -> Unit = remember(uiState.classicFocusGradientEnabled, uiState.focusedPosterBackdropExpandEnabled, uiState.focusedPosterBackdropTrailerEnabled, globalLandscape) {
+    // Do not launch metadata requests for every poster passed on a held D-pad.
+    val settledItem = remember { mutableStateOf<MetaPreview?>(null) }
+    LaunchedEffect(leanHome) {
+        if (leanHome) snapshotFlow { settledItem.value }.collectLatest { item ->
+            if (item != null) {
+                delay(220)
+                latestOnItemFocus(item)
+            }
+        }
+    }
+    val handleMetaFocus: (MetaPreview) -> Unit = remember(leanHome, uiState.classicFocusGradientEnabled, uiState.focusedPosterBackdropExpandEnabled, uiState.focusedPosterBackdropTrailerEnabled, globalLandscape) {
         { item ->
             if (uiState.classicFocusGradientEnabled) {
                 focusedArtwork = item.toClassicFocusArtwork(uiState.focusedPosterBackdropExpandEnabled, useLandscape = globalLandscape)
@@ -430,12 +456,13 @@ fun ClassicHomeContent(
             if (uiState.focusedPosterBackdropTrailerEnabled) {
                 focusedCatalogItem = item
             }
-            latestOnItemFocus(item)
+            if (leanHome) settledItem.value = item else latestOnItemFocus(item)
         }
     }
 
     val handleHeroFocus: (MetaPreview) -> Unit = remember(uiState.classicFocusGradientEnabled) {
         { item ->
+            settledItem.value = null
             currentFocusSnapshot.rowIndex = -2
             currentFocusSnapshot.itemIndex = 0
             currentFocusSnapshot.rowKey = "hero_carousel"
@@ -605,9 +632,7 @@ fun ClassicHomeContent(
                     }
 
                     val listState = rowStates.getOrPut(catalogKey) {
-                        LazyListState(
-                            firstVisibleItemIndex = focusState.catalogRowScrollStates[catalogKey] ?: 0
-                        )
+                        LazyListState(focusState.catalogRowScrollStates[catalogKey] ?: 0)
                     }
                     val rowFocusRequester = rowFocusRequesters.getOrPut(catalogKey) { FocusRequester() }
 
@@ -684,9 +709,7 @@ fun ClassicHomeContent(
                         -1
                     }
                     val listState = rowStates.getOrPut(collectionKey) {
-                        LazyListState(
-                            firstVisibleItemIndex = focusState.catalogRowScrollStates[collectionKey] ?: 0
-                        )
+                        LazyListState(focusState.catalogRowScrollStates[collectionKey] ?: 0)
                     }
 
                     CollectionRowSection(
@@ -733,7 +756,7 @@ fun ClassicHomeContent(
         val requester = rowFocusRequesters.getOrPut(extra.key) { FocusRequester() }
         val anchor = CinemaRowAnchor(
             listState = rowStates.getOrPut(extra.key) {
-                LazyListState(firstVisibleItemIndex = focusState.catalogRowScrollStates[extra.key] ?: 0)
+                LazyListState(focusState.catalogRowScrollStates[extra.key] ?: 0)
             },
             focusRequester = requester,
             focusIndex = if (restoring) focusState.focusedItemIndex else -1,
@@ -748,7 +771,7 @@ fun ClassicHomeContent(
                         if (runCatching { requester.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
                     }
                 }
-                CinemaAddonsBanner(heroPosters, requester, { focusHere(0) }, onOpenAddons, onOpenAbout)
+                CinemaMoviesBanner(heroPosters, requester, { focusHere(0) }, onOpenMovies)
             }
             CinemaExtraRow.MOODS -> {
                 val context = androidx.compose.ui.platform.LocalContext.current
@@ -767,8 +790,12 @@ fun ClassicHomeContent(
                 CinemaAddonsRow(cinemaExtras?.addons.orEmpty(), catalogs, posterCardStyle, anchor) { addon, hasShelves ->
                     if (hasShelves) onOpenAddon(addon.id, addon.name) else onOpenAddons()
                 }
-            CinemaExtraRow.LIBRARY -> CinemaLibraryRow(
-                items = cinemaExtras?.library.orEmpty(),
+            CinemaExtraRow.COLLECTIONS -> CinemaCollectionsRow(catalogs, posterCardStyle, anchor) { row, colour ->
+                onOpenCollection(row.catalogId, row.addonId, row.apiType, colour)
+            }
+            CinemaExtraRow.LIBRARY, CinemaExtraRow.TRAILERS -> CinemaMediaRow(
+                trailers = extra == CinemaExtraRow.TRAILERS,
+                items = if (extra == CinemaExtraRow.TRAILERS) cinemaTopics?.trailers.orEmpty() else cinemaExtras?.library.orEmpty(),
                 style = posterCardStyle,
                 anchor = anchor,
                 isWatched = isCatalogItemWatched,
@@ -781,19 +808,25 @@ fun ClassicHomeContent(
             }
         }
     }
+    val buttonBackdrop = com.nuvio.tv.ui.components.rememberButtonBackdrop(cinema && heroVisible)
     CompositionLocalProvider(
         LocalBringIntoViewSpec provides verticalBringIntoViewSpec,
         LocalFastScrollActive provides isFastScrollingState,
         LocalVerticalRowsScrolling provides isVerticalScrollingState
     ) {
+    val trailers = LocalBackgroundTrailerController.current
+    val preview = cinema && heroVisible && trailers?.isRenderingFor(CINEMA_PREVIEW_OWNER) == true
+    val artOpacity = animateFloatAsState(
+        if (preview) 0f else 1f, tween(if (preview) 500 else 0), label = "previewArtwork"
+    )
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(backgroundColor)
+        modifier = Modifier.fillMaxSize().drawBehind { drawRect(backgroundColor, alpha = artOpacity.value) }
     ) {
     if (heroVisible && cinema) {
         val latestHeroItems by rememberUpdatedState(uiState.heroItems)
         CinemaHeroBackdrop(
+            modifier = Modifier.graphicsLayer { alpha = artOpacity.value }
+                .then(if (buttonBackdrop != null && !preview) Modifier.hazeSource(buttonBackdrop) else Modifier),
             activeItem = { activeHeroItem },
             nextItem = {
                 val heroItems = latestHeroItems
@@ -820,7 +853,7 @@ fun ClassicHomeContent(
     )
     ClassicFocusGradientBackdrop(
         artworkProvider = { focusedArtwork },
-        enabled = uiState.classicFocusGradientEnabled,
+        enabled = !leanHome && uiState.classicFocusGradientEnabled,
         visibleProvider = { catalogFocusBackdropVisible.value },
         updatesPausedProvider = { isVerticalScrollingState.value },
         modifier = Modifier.fillMaxSize()
@@ -832,7 +865,7 @@ fun ClassicHomeContent(
             .onFocusChanged { contentHasFocus.value = it.hasFocus }
             .focusRequester(contentFocusRequester)
             .focusRestorer()
-            .dpadVerticalFastScroll(
+            .then(if (cinema) Modifier.dpadRepeatThrottle() else Modifier.dpadVerticalFastScroll(
                 scrollableState = columnListState,
                 onFastScrollingChanged = { isFastScrolling = it },
                 resolveVerticalLanding = { sign ->
@@ -889,7 +922,7 @@ fun ClassicHomeContent(
                     }
                     null // Classic uses imperative requestFocus
                 },
-            ),
+            )),
         contentPadding = PaddingValues(
             top = if (heroVisible) NuvioTheme.spacing.none else if (cinema) 80.dp else NuvioTheme.spacing.xl,
             bottom = if (cinema) 5.dp else NuvioTheme.spacing.xl
@@ -901,6 +934,7 @@ fun ClassicHomeContent(
             item(key = "hero_carousel", contentType = "hero") {
                 if (cinema) {
                     val libraryLookup = LocalLibraryMembershipLookup.current
+                    CompositionLocalProvider(com.nuvio.tv.ui.components.LocalButtonBackdrop provides buttonBackdrop?.takeUnless { preview || isVerticalScrollingState.value }) {
                     CinemaHero(
                         items = uiState.heroItems.asStable(),
                         height = cinemaHeroHeight,
@@ -923,6 +957,7 @@ fun ClassicHomeContent(
                         onFocusChanged = {},
                         focusRequester = heroFocusRequester
                     )
+                    }
                 } else HeroCarousel(
                     items = uiState.heroItems.asStable(),
                     focusRequester = if (shouldRequestInitialFocus || shouldRestoreHeroFocus) heroFocusRequester else null,
@@ -1225,7 +1260,8 @@ private fun HomeRow.listType(): String = when (this) {
 }
 
 private fun CinemaExtraRow.isEmpty(extras: CinemaHomeExtras?, topics: CinemaTopics?): Boolean = when (this) {
-    CinemaExtraRow.BANNER -> false
+    CinemaExtraRow.TRAILERS -> topics?.trailers.isNullOrEmpty()
+    CinemaExtraRow.COLLECTIONS, CinemaExtraRow.BANNER -> false
     CinemaExtraRow.MOODS -> topics?.moods.isNullOrEmpty()
     CinemaExtraRow.GENRES -> topics?.genres.isNullOrEmpty()
     CinemaExtraRow.ADDONS -> extras?.addons.isNullOrEmpty()

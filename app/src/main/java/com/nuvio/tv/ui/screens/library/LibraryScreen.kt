@@ -1,9 +1,11 @@
 package com.nuvio.tv.ui.screens.library
 
 import com.nuvio.tv.ui.theme.CinemaGlyphs
+import com.nuvio.tv.ui.components.CinemaFilterOption as LibraryOption
+import com.nuvio.tv.ui.components.CinemaFilterPicker
+import com.nuvio.tv.ui.util.dpadRepeatThrottle
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -53,7 +55,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.DropdownMenu
+import com.nuvio.tv.ui.components.NuvioDropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.runtime.getValue
@@ -178,11 +180,11 @@ fun LibraryScreen(
     val primaryFocusRequester = remember { FocusRequester() }
     val selectorFocusRequester = remember { FocusRequester() }
     val cinema = LocalCinemaStyle.current
-    // In Cinema item 0 holds everything that is not a poster, and the page opens just past it.
-    val gridState = rememberLazyGridState(initialFirstVisibleItemIndex = if (cinema) 1 else 0)
+    // Keep the mode tabs and filters at the top on first entry.
+    val gridState = rememberLazyGridState()
     val cinemaPosters = cinema && viewMode == LibraryViewMode.Saved && uiState.visibleItems.isNotEmpty()
     // -1 while the tools above the posters have focus.
-    var cinemaRow by rememberSaveable { mutableStateOf(0) }
+    var cinemaRow by rememberSaveable { mutableStateOf(-1) }
     var cinemaTarget by remember { mutableStateOf<Any?>(null) }
     var pendingPrimaryFocus by remember { mutableStateOf(true) }
     var serverFocusTarget by remember {
@@ -265,7 +267,7 @@ fun LibraryScreen(
                 }
             }
 
-            if (!focused && cinemaPosters) {
+            if (!focused && cinemaPosters && restoreKey != null) {
                 runCatching { gridState.scrollToItem(1) }
                 focused = posterFocusRequesters[firstVisiblePosterKey]?.requestFocusAfterFrames(frames = 1) == true
             }
@@ -328,6 +330,12 @@ fun LibraryScreen(
         return
     }
 
+    androidx.activity.compose.BackHandler(enabled = cinemaPosters && cinemaRow >= 0 && expandedPicker == null) {
+        scope.launch {
+            gridState.animateScrollToItem(0)
+            if (!selectorFocusRequester.requestFocusAfterFrames()) primaryFocusRequester.requestFocusAfterFrames()
+        }
+    }
     val lastKeyRepeatTime = remember { longArrayOf(0L) }
 
     val globalLandscape = com.nuvio.tv.ui.components.LocalLandscapePosterMode.current
@@ -454,9 +462,10 @@ fun LibraryScreen(
                     posterFocusRequesters[firstVisibleCardKey]
                 }) ?: FocusRequester()
             }
+            .then(if (cinema) Modifier.dpadRepeatThrottle() else Modifier)
             .onPreviewKeyEvent { event ->
                 val native = event.nativeKeyEvent
-                if (native.action == AndroidKeyEvent.ACTION_DOWN && native.repeatCount > 0) {
+                if (!cinema && native.action == AndroidKeyEvent.ACTION_DOWN && native.repeatCount > 0) {
                     val now = System.currentTimeMillis()
                     if (now - lastKeyRepeatTime[0] < KEY_REPEAT_THROTTLE_MS) {
                         return@onPreviewKeyEvent true
@@ -513,7 +522,7 @@ fun LibraryScreen(
         if (cinema) {
             item(key = "cinema_tools", span = { GridItemSpan(maxLineSpan) }) {
                 val shown = animateFloatAsState(
-                    if (cinemaPosters && cinemaRow >= 0) 0f else 1f, tween(200), label = "libraryTools"
+                    if (cinemaPosters && cinemaRow >= 0) 0f else 1f, CinemaTokens.libraryFade, label = "libraryTools"
                 )
                 CompositionLocalProvider(LocalBringIntoViewSpec provides usualSpec) {
                     Column(
@@ -848,8 +857,8 @@ fun LibraryScreen(
 }
 
 private const val LIBRARY_COLUMNS = 6
-private val LibraryTop = 85.dp
-private val LibraryPoster = PosterCardDefaults.Style.copy(width = 130.dp, height = 195.dp, cornerRadius = 11.dp)
+internal val LibraryTop = 85.dp
+internal val LibraryPoster = PosterCardDefaults.Style.copy(width = 130.dp, height = 195.dp, cornerRadius = 11.dp)
 
 /**
  * The first row rests under the page's name; every later one comes up to the same height a little
@@ -872,7 +881,7 @@ private fun LibraryPageMotion(gridState: LazyGridState, posters: Boolean, row: I
             item = gridState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == target }
         }
         val distance = (item ?: return@LaunchedEffect).offset.y - if (row > 0) below else 0f
-        if (distance != 0f) gridState.animateScrollBy(distance, CinemaTokens.rowScroll)
+        if (distance != 0f) gridState.animateScrollBy(distance, CinemaTokens.homeScroll)
     }
 }
 
@@ -894,7 +903,24 @@ private fun LibraryViewModeRow(
         Row(horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)) {
             modes.forEach { mode ->
                 val selected = mode == selectedMode
-                Button(
+                val label = stringResource(when (mode) {
+                    LibraryViewMode.Saved -> R.string.library_source_saved
+                    LibraryViewMode.Cloud -> R.string.library_source_cloud
+                    LibraryViewMode.Servers -> R.string.library_source_servers
+                })
+                if (LocalCinemaStyle.current) {
+                    com.nuvio.tv.ui.components.CinemaLibraryTab(
+                        title = label,
+                        symbol = when (mode) {
+                            LibraryViewMode.Saved -> CinemaGlyphs.Bookmark
+                            LibraryViewMode.Cloud -> CinemaGlyphs.CloudDown
+                            LibraryViewMode.Servers -> CinemaGlyphs.Server
+                        },
+                        chosen = selected,
+                        modifier = if (selected) Modifier.focusRequester(primaryFocusRequester) else Modifier,
+                        onClick = { onSelected(mode) }
+                    )
+                } else Button(
                     onClick = { onSelected(mode) },
                     modifier = Modifier
                         .then(if (selected) Modifier.focusRequester(primaryFocusRequester) else Modifier)
@@ -907,13 +933,7 @@ private fun LibraryViewModeRow(
                         contentColor = NuvioTheme.colors.TextPrimary
                     )
                 ) {
-                    Text(
-                        text = when (mode) {
-                            LibraryViewMode.Saved -> stringResource(R.string.library_source_saved)
-                            LibraryViewMode.Cloud -> stringResource(R.string.library_source_cloud)
-                            LibraryViewMode.Servers -> stringResource(R.string.library_source_servers)
-                        }
-                    )
+                    Text(label)
                 }
             }
         }
@@ -946,6 +966,7 @@ private fun CloudLibrarySelectorsRow(
         LibraryDropdownPicker(
             modifier = Modifier.weight(1f),
             upFocusRequester = upFocusRequester,
+            symbol = CinemaGlyphs.CloudDown,
             title = stringResource(R.string.cloud_library_select_provider),
             value = selectedProviderLabel,
             selectedValue = selectedProviderId ?: "__all__",
@@ -962,6 +983,7 @@ private fun CloudLibrarySelectorsRow(
         LibraryDropdownPicker(
             modifier = Modifier.weight(1f),
             upFocusRequester = upFocusRequester,
+            symbol = CinemaGlyphs.Film,
             title = stringResource(R.string.cloud_library_select_type),
             value = selectedTypeLabel,
             selectedValue = selectedType?.name ?: "__all__",
@@ -1351,6 +1373,7 @@ private fun LibrarySelectorsRow(
                         .weight(1f)
                         .focusRequester(primaryFocusRequester),
                     upFocusRequester = upFocusRequester,
+                    symbol = CinemaGlyphs.Bullets,
                     title = stringResource(R.string.library_filter_list),
                     value = selectedListLabel,
                     selectedValue = selectedListKey,
@@ -1370,6 +1393,7 @@ private fun LibrarySelectorsRow(
                         .focusRequester(primaryFocusRequester)
                 },
                 upFocusRequester = upFocusRequester,
+                symbol = CinemaGlyphs.Film,
                 title = stringResource(R.string.library_filter_type),
                 value = selectedTypeLabel,
                 selectedValue = selectedTypeTab?.key,
@@ -1392,6 +1416,7 @@ private fun LibrarySelectorsRow(
                 LibraryDropdownPicker(
                     modifier = Modifier.weight(1f),
                     upFocusRequester = upFocusRequester,
+                    symbol = CinemaGlyphs.Swap,
                     title = stringResource(R.string.library_filter_sort),
                     value = selectedSortLabel,
                     selectedValue = selectedSortOption.key,
@@ -1413,6 +1438,7 @@ private fun LibrarySelectorsRow(
                 val genreAllOption = LibraryOption(allLabel, "__all__")
                 LibraryDropdownPicker(
                     modifier = Modifier.weight(1f),
+                    symbol = CinemaGlyphs.Grid,
                     title = stringResource(R.string.library_filter_genre),
                     value = selectedGenreLabel,
                     selectedValue = selectedGenre ?: "__all__",
@@ -1431,6 +1457,7 @@ private fun LibrarySelectorsRow(
                 val yearAllOption = LibraryOption(allLabel, "__all__")
                 LibraryDropdownPicker(
                     modifier = Modifier.weight(1f),
+                    symbol = CinemaGlyphs.Calendar,
                     title = stringResource(R.string.library_filter_year),
                     value = selectedYearLabel,
                     selectedValue = selectedYear ?: "__all__",
@@ -1448,6 +1475,7 @@ private fun LibrarySelectorsRow(
             val watchedFilterLabel = stringResource(selectedWatchedFilter.labelResId)
             LibraryDropdownPicker(
                 modifier = Modifier.weight(1f),
+                symbol = CinemaGlyphs.Eye,
                 title = stringResource(R.string.library_filter_watched),
                 value = watchedFilterLabel,
                 selectedValue = selectedWatchedFilter.key,
@@ -1470,6 +1498,7 @@ private fun LibrarySelectorsRow(
 private fun LibraryDropdownPicker(
     modifier: Modifier = Modifier,
     upFocusRequester: FocusRequester? = null,
+    symbol: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
     value: String,
     selectedValue: String?,
@@ -1478,6 +1507,16 @@ private fun LibraryDropdownPicker(
     onExpandedChange: (Boolean) -> Unit,
     onSelect: (LibraryOption) -> Unit
 ) {
+    if (LocalCinemaStyle.current) {
+        CinemaFilterPicker(
+            title, symbol, value, selectedValue, expanded, options,
+            onExpandedChange, onSelect, blockFocus = false,
+            modifier = modifier.then(
+                if (upFocusRequester != null) Modifier.focusProperties { up = upFocusRequester } else Modifier
+            )
+        )
+        return
+    }
     var isFocused by remember { mutableStateOf(false) }
     var anchorSize by remember { mutableStateOf(IntSize.Zero) }
     // Seed focused option with the current selection so reopen highlights the right row
@@ -1561,6 +1600,7 @@ private fun LibraryDropdownPicker(
                 ) {
                     Text(
                         text = value,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
                         style = MaterialTheme.typography.titleMedium,
                         color = NuvioTheme.colors.TextPrimary,
                         maxLines = 1,
@@ -1575,7 +1615,7 @@ private fun LibraryDropdownPicker(
             }
         }
 
-        DropdownMenu(
+        NuvioDropdownMenu(
             expanded = expanded,
             onDismissRequest = {
                 focusedOptionValue = null
@@ -1583,26 +1623,13 @@ private fun LibraryDropdownPicker(
             },
             modifier = Modifier
                 .width(with(LocalDensity.current) { anchorSize.width.toDp() })
-                .heightIn(max = 320.dp),
-            shape = RoundedCornerShape(14.dp),
-            containerColor = NuvioTheme.colors.BackgroundCard,
-            tonalElevation = NuvioTheme.spacing.none,
-            shadowElevation = NuvioTheme.spacing.sm,
-            border = BorderStroke(NuvioTheme.spacing.hairline, NuvioTheme.colors.Border)
+                .heightIn(max = 320.dp)
         ) {
             options.forEach { option ->
                 val isSelected = option.value == selectedValue
                 val isOptionFocused = option.value == focusedOptionValue
-                val itemTextColor = when {
-                    isOptionFocused -> NuvioTheme.colors.OnSecondary
-                    isSelected -> NuvioTheme.colors.TextPrimary
-                    else -> NuvioTheme.colors.TextPrimary
-                }
-                val itemBackgroundColor = when {
-                    isOptionFocused -> NuvioTheme.colors.Secondary
-                    isSelected -> NuvioTheme.colors.FocusBackground
-                    else -> Color.Transparent
-                }
+                val itemTextColor = com.nuvio.tv.ui.components.menuInk(isOptionFocused)
+                val itemBackgroundColor = com.nuvio.tv.ui.components.menuFill(isOptionFocused, isSelected)
 
                 DropdownMenuItem(
                     modifier = Modifier
@@ -1618,7 +1645,7 @@ private fun LibraryDropdownPicker(
                         .padding(horizontal = 6.dp, vertical = NuvioTheme.spacing.xxs)
                         .background(
                             color = itemBackgroundColor,
-                            shape = RoundedCornerShape(10.dp)
+                            shape = RoundedCornerShape(if (LocalCinemaStyle.current) 24.dp else 10.dp)
                         )
                         .semantics {
                             // The current option is only distinguished by a background tint,
@@ -1653,10 +1680,6 @@ private fun LibraryDropdownPicker(
     }
 }
 
-private data class LibraryOption(
-    val label: String,
-    val value: String
-)
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable

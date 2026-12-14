@@ -2,6 +2,7 @@ package com.nuvio.tv.ui.screens.detail
 
 import androidx.compose.animation.core.Animatable
 import com.nuvio.tv.ui.theme.LocalCinemaStyle
+import dev.chrisbanes.haze.hazeSource
 import com.nuvio.tv.ui.theme.CinemaTokens
 import com.nuvio.tv.ui.util.isRtlLayout
 import com.nuvio.tv.ui.components.LocalPlaybackAvailability
@@ -499,9 +500,10 @@ internal fun MetaDetailsScreen(
     )
     val cinema = LocalCinemaStyle.current
     // A title opens as a card between its neighbours and widens as soon as something on it is used.
-    var framed by rememberSaveable {
-        mutableStateOf(cinema && !playOnLoad && returnFocusSeason == null && heroRestoreToken == 0)
+    val opensFramed = rememberSaveable {
+        cinema && !playOnLoad && returnFocusSeason == null && heroRestoreToken == 0
     }
+    var framed by rememberSaveable { mutableStateOf(opensFramed) }
     var rowsUp by remember { mutableStateOf(false) }
     val paging = remember { Animatable(0f) }
     val pagingScope = rememberCoroutineScope()
@@ -510,15 +512,18 @@ internal fun MetaDetailsScreen(
         repeat(3) { withFrameNanos { } }
         CinemaShelf.paging = false
     }
-    LaunchedEffect(uiState.isTrailerPlaying, uiState.isBackgroundTrailerPlaying, rowsUp) {
-        if (uiState.isTrailerPlaying || uiState.isBackgroundTrailerPlaying || rowsUp) framed = false
+    LaunchedEffect(uiState.isTrailerPlaying, uiState.isBackgroundTrailerPlaying) {
+        if (uiState.isTrailerPlaying || uiState.isBackgroundTrailerPlaying) framed = false
+    }
+    LaunchedEffect(rowsUp) {
+        if (rowsUp) framed = false
     }
     fun pageTo(step: Int) {
         val title = (if (step < 0) neighbours?.previous else neighbours?.next) ?: return
         if (CinemaShelf.paging) return
         CinemaShelf.paging = true
         pagingScope.launch {
-            paging.animateTo(step.toFloat(), tween(CINEMA_PAGING_MS, easing = CinemaPageEasing))
+            paging.animateTo(step.toFloat(), CinemaTokens.stage)
             onPage(title)
         }
     }
@@ -555,6 +560,13 @@ internal fun MetaDetailsScreen(
         } else if (uiState.isSharedTrailerOverlayVisible) {
             restoreSharedTrailerFocusToken += 1
             viewModel.onEvent(MetaDetailsEvent.OnDismissSharedTrailer)
+        } else if (opensFramed && !framed) {
+            // Reverse the widening before popping the route. Background playback would
+            // immediately widen the page again, so stop it and cancel pending autoplay.
+            isTrailerPaused = false
+            viewModel.returnToCinemaFrame()
+            framed = true
+            restorePlayFocusAfterTrailerBackToken += 1
         } else if (uiState.isTrailerPlaying) {
             restorePlayFocusAfterTrailerBackToken += 1
             isTrailerPaused = false
@@ -2064,6 +2076,9 @@ private fun MetaDetailsContent(
 
     if (cinema) {
         LaunchedEffect(Unit) { snapshotFlow { isScrolledPastHero }.collect { onRowsUp(it) } }
+        LaunchedEffect(cinemaMotion?.framed) {
+            if (cinemaMotion?.framed == true && isScrolledPastHero) listState.scrollToItem(0)
+        }
     }
 
     val belowHeroAlpha = animateFloatAsState(
@@ -2562,6 +2577,7 @@ private fun MetaDetailsContent(
     val cinemaSpec = if (cinema) {
         rememberCinemaDetailSpec(detailFastScrollingState) { listState.canScrollBackward }
     } else null
+    val buttonBackdrop = com.nuvio.tv.ui.components.rememberButtonBackdrop(cinema && !isTrailerPlaying && !isBackgroundTrailerPlaying)
     val contentBackgroundTrailerController = LocalBackgroundTrailerController.current
     Box(
         modifier = modifier
@@ -2576,6 +2592,7 @@ private fun MetaDetailsContent(
     ) {
         // Sticky background — backdrop or trailer
         BackdropLayer(
+            backdropModifier = if (buttonBackdrop == null) Modifier else Modifier.hazeSource(buttonBackdrop),
             backdropRequest = backdropRequest,
             heroBackdropRequest = if (shouldShowSeedBackdropUnderlay) heroBackdropRequest else null,
             trailerUrl = trailerUrl,
@@ -2607,6 +2624,7 @@ private fun MetaDetailsContent(
             } else {
                 cinemaSpec ?: detailPageBringIntoViewSpec
             },
+            com.nuvio.tv.ui.components.LocalButtonBackdrop provides buttonBackdrop,
             LocalCinemaPage provides cinemaMotion
         ) {
         LazyColumn(
@@ -2812,7 +2830,7 @@ private fun MetaDetailsContent(
                                 coroutineScope.launch {
                                     if (cinema && listState.firstVisibleItemIndex == 0) {
                                         listState.animateScrollBy(
-                                            -listState.firstVisibleItemScrollOffset.toFloat(), CinemaTokens.rowScroll
+                                            -listState.firstVisibleItemScrollOffset.toFloat(), CinemaTokens.productScroll
                                         )
                                     } else {
                                         listState.animateScrollToItem(0)
@@ -3691,6 +3709,7 @@ private fun Modifier.fadeBelowHero(
 
 @Composable
 private fun BackdropLayer(
+    backdropModifier: Modifier = Modifier,
     backdropRequest: ImageRequest,
     heroBackdropRequest: ImageRequest? = null,
     trailerUrl: String?,
@@ -3765,7 +3784,7 @@ private fun BackdropLayer(
     val rtl = isRtlLayout()
     val scrim = remember(motion != null, rtl) { if (motion != null) cinemaScrim(rtl) else null }
     Box(
-        modifier = Modifier.fillMaxSize().drawBehind {
+        modifier = backdropModifier.fillMaxSize().drawBehind {
             if (motion != null && !isTrailerShown && motion.wide.value < 1f) drawRect(CinemaTokens.Page)
         }
     ) {

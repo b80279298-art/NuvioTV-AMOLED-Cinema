@@ -3405,6 +3405,11 @@ class MetaDetailsViewModel @Inject constructor(
         )
     }
 
+    fun returnToCinemaFrame() {
+        idleTimerJob?.cancel()
+        handleTrailerEnded()
+    }
+
     private fun handleTrailerEnded() {
         trailerHasPlayed = true
         isPlayButtonFocused = false

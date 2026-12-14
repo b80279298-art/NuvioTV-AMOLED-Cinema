@@ -1112,8 +1112,8 @@
     <string name="cinema_mood_dark">After Dark</string>
     <string name="cinema_mood_action">Non-Stop Action</string>
     <string name="cinema_banner_title">Bring everything you watch together.</string>
-    <string name="cinema_banner_browse">Browse Add-ons</string>
-    <string name="cinema_banner_desc">Films, shows and channels\nfrom the add-ons you choose.</string>
+    <string name="cinema_banner_browse">Browse Movies</string>
+    <string name="cinema_banner_desc">Explore movies from your\nconnected catalogs.</string>
     <string name="layout_cinema">Cinema View</string>
     <string name="layout_classic">Classic View</string>
     <string name="layout_grid">Grid View</string>
@@ -3680,6 +3680,7 @@
     </plurals>
     <string name="avatar_picker_title">Choose a profile picture</string>
     <string name="avatar_presets_category">Presets</string>
+    <string name="sidebar_default_photo">Use profile or account photo</string>
     <string name="avatar_preset_initial">Initial</string>
     <string name="avatar_preset_star">Star</string>
     <string name="avatar_preset_bolt">Bolt</string>
@@ -3767,4 +3768,15 @@
         <item quantity="other">Searching %1$d Add-ons</item>
     </plurals>
     <string name="cinema_shelves_empty">None of your add-ons have anything here right now.</string>
+    <string name="cinema_settings_watching">Watching</string>
+    <string name="cinema_settings_general">General</string>
+    <string name="cinema_settings_profiles_help">Manage profiles and choose who is watching.</string>
+    <string name="cinema_settings_party_help">Set up a watch party to play a title together.</string>
+    <string name="cinema_row_trailers">Trailers</string>
+    <string name="cinema_row_collections">Browse by Collection</string>
+    <string name="player_tray_info">Info</string>
+    <string name="player_tray_insight">InSight</string>
+    <string name="player_tray_cast">Cast</string>
+    <string name="player_tray_no_cast">Cast details are unavailable for this title.</string>
+    <string name="player_tray_empty">No other titles to resume.</string>
 </resources>
