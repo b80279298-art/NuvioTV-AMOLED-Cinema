@@ -18,12 +18,14 @@ An unofficial fork of [Nuvio TV](https://github.com/NuvioMedia/NuvioTV) with a c
 
 ### Mockups
 
+Apple TV-inspired design mockups (based on Nuvio TV, GPL-3.0).
+
 | | |
 | --- | --- |
-| ![TV mockup](docs/mockups/banners/nuviotv-tv-mockup-cinema.png) | ![TV mockup](docs/mockups/banners/nuviotv-tv-mockup.png) |
-| ![Banner](docs/mockups/banners/nuviotv-telegram-banner-cinema-1280x720.png) | ![Banner](docs/mockups/banners/nuviotv-telegram-banner-home-1280x720.png) |
+| ![Cinema home on TV](docs/mockups/banners/nuviotv-tv-mockup-cinema.png)<br>Cinema home with a full-bleed hero and glass rows | ![Home on TV](docs/mockups/banners/nuviotv-tv-mockup.png)<br>Home screen on a TV |
+| ![Cinema banner](docs/mockups/banners/nuviotv-telegram-banner-cinema-1280x720.png)<br>Cinema view banner | ![Home banner](docs/mockups/banners/nuviotv-telegram-banner-home-1280x720.png)<br>Home view banner |
 
-More in [docs/mockups/banners](docs/mockups/banners) and [docs/mockups/social](docs/mockups/social).
+More in [docs/mockups/banners](docs/mockups/banners) (banners) and [docs/mockups/social](docs/mockups/social) (dark and light social images).
 
 ## What the fork adds
 
