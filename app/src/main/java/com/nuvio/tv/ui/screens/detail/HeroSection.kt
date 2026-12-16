@@ -701,7 +701,7 @@ private fun ActionIconButtonPainter(
             )
         ),
         scale = if (cinema) {
-            IconButtonDefaults.scale(focusedScale = CinemaTokens.BUTTON_FOCUS_SCALE, pressedScale = CinemaTokens.PRESSED_SCALE)
+            IconButtonDefaults.scale(focusedScale = 1f + 4f / 33f, pressedScale = CinemaTokens.PRESSED_SCALE)
         } else {
             IconButtonDefaults.scale()
         },
@@ -815,7 +815,7 @@ private fun ActionIconButton(
             )
         ),
         scale = if (cinema) {
-            IconButtonDefaults.scale(focusedScale = CinemaTokens.BUTTON_FOCUS_SCALE, pressedScale = CinemaTokens.PRESSED_SCALE)
+            IconButtonDefaults.scale(focusedScale = 1f + 4f / 33f, pressedScale = CinemaTokens.PRESSED_SCALE)
         } else {
             IconButtonDefaults.scale()
         },

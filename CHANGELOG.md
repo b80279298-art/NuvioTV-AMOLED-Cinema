@@ -1,3 +1,12 @@
+# Nuvio TV 1.2.0-beta.7
+
+## 16 December 2026
+
+- New Live TV tab in the sidebar, showing channels from your TV add-ons.
+- Live TV favorites: hold OK on a channel to play, add or remove it, or move it left, right or first. Favorites sync with your profile settings.
+- Portrait channel cards take their background color from the channel logo.
+- Sidebar icons and labels, and popup menu rows, now grow on focus. Round buttons on the title page and Home banner grow more on focus.
+
 # Nuvio TV 1.2.0-beta.6
 
 ## 14 December 2026

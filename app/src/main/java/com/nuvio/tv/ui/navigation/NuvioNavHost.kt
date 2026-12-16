@@ -179,7 +179,7 @@ private fun PlaybackNavHost(
         setOf(Screen.Library.route, Screen.Calendar.route, Screen.Discover.route)
     }
     fun sidebarSwap(from: String, to: String): Boolean {
-        fun root(route: String) = route in libraryPages || route == Screen.Home.route ||
+        fun root(route: String) = route in libraryPages || route == Screen.Home.route || route == Screen.LiveTv.route ||
             route == Screen.Search.route || route == Screen.Settings.route
         return cinema && root(from) && root(to) && (from in libraryPages || to in libraryPages)
     }
@@ -1432,6 +1432,29 @@ private fun PlaybackNavHost(
                             addonBaseUrl = addonBaseUrl,
                             heroBackdropUrl = heroBackdrop
                         )
+                    )
+                }
+            )
+        }
+
+        rootComposable(Screen.LiveTv.route) {
+            com.nuvio.tv.ui.screens.livetv.LiveTvScreen(
+                onPlay = { channel ->
+                    navController.navigate(
+                        // A "channel" is a set of videos to choose from; "tv" plays straight away.
+                        if (channel.type.equals("channel", true)) {
+                            Screen.Detail.createRoute(channel.id, channel.type, channel.addonBaseUrl)
+                        } else {
+                            Screen.Stream.createRoute(
+                                videoId = channel.id,
+                                contentType = channel.type,
+                                title = channel.name,
+                                poster = channel.logo,
+                                logo = channel.logo,
+                                contentId = channel.id,
+                                contentName = channel.name
+                            )
+                        }
                     )
                 }
             )

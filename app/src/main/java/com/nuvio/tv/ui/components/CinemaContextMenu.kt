@@ -252,6 +252,7 @@ private fun MenuRow(item: CinemaMenuItem, modifier: Modifier) {
         modifier = modifier
             .fillMaxWidth()
             .height(46.dp)
+            .graphicsLayer { val g = 1f + (4.dp.toPx() / size.width) * fill.value; scaleX = g; scaleY = g }
             .clip(RoundedCornerShape(23.dp))
             .drawBehind { if (fill.value > 0f) drawRect(CinemaTokens.GlassFocused, alpha = fill.value) }
             .onFocusChanged { focused = it.isFocused }
@@ -274,10 +275,7 @@ private fun MenuRow(item: CinemaMenuItem, modifier: Modifier) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        Icon(item.icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp).graphicsLayer {
-            scaleX = 1f + 0.1f * fill.value
-            scaleY = scaleX
-        })
+        Icon(item.icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
     }
 }
 

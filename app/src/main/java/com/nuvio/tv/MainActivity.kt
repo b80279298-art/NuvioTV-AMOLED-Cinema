@@ -1086,6 +1086,7 @@ open class MainActivity : ComponentActivity() {
                         buildSet {
                             add(Screen.Home.route)
                             add(Screen.Search.route)
+                            add(Screen.LiveTv.route)
                             add(Screen.Library.route)
                             if (!hideCalendar) {
                                 add(Screen.Calendar.route)
@@ -1101,6 +1102,7 @@ open class MainActivity : ComponentActivity() {
                     val strNavDiscover = stringResource(R.string.nav_discover)
                     val strNavSearch = stringResource(R.string.nav_search)
                     val strNavLibrary = stringResource(R.string.nav_library)
+                    val strNavLiveTv = stringResource(R.string.nav_live_tv)
                     val strNavCalendar = stringResource(R.string.nav_calendar)
                     val strNavSettings = stringResource(R.string.nav_settings)
                     val drawerItems = remember(
@@ -1108,6 +1110,7 @@ open class MainActivity : ComponentActivity() {
                         strNavDiscover,
                         strNavSearch,
                         strNavLibrary,
+                        strNavLiveTv,
                         strNavCalendar,
                         strNavSettings,
                         discoverLocation,
@@ -1139,6 +1142,13 @@ open class MainActivity : ComponentActivity() {
                                 )
                             }
                             if (!mainUiPrefs.cinemaLayout) add(search)
+                            add(
+                                DrawerItem(
+                                    route = Screen.LiveTv.route,
+                                    label = strNavLiveTv,
+                                    icon = CinemaGlyphs.LiveTv
+                                )
+                            )
                             add(
                                 DrawerItem(
                                     route = Screen.Library.route,

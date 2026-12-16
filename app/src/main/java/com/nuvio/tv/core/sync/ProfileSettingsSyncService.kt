@@ -214,7 +214,8 @@ class ProfileSettingsSyncService @Inject constructor(
         "debrid_settings",
         "animeskip_settings",
         "track_preference",
-        AmbientModeDataStore.FEATURE
+        AmbientModeDataStore.FEATURE,
+        com.nuvio.tv.data.local.LiveTvFavoritesStore.FEATURE
     )
 
     init {

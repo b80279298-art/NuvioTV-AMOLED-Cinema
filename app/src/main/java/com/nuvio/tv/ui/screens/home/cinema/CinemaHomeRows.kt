@@ -752,14 +752,22 @@ internal fun CinemaPill(
     content: @Composable (ink: Color) -> Unit
 ) {
     val scale = animateFloatAsState(
-        if (pressed) CinemaTokens.PRESSED_SCALE else if (highlighted) CinemaTokens.BUTTON_FOCUS_SCALE else 1f,
-        if (pressed) CinemaTokens.cardPress(true) else CinemaTokens.buttonFocus(highlighted),
-        label = "pillScale"
+        if (pressed) CinemaTokens.PRESSED_SCALE else 1f,
+        CinemaTokens.cardPress(pressed),
+        label = "pillPress"
+    )
+    val grow = animateFloatAsState(
+        if (highlighted && !pressed) 1f else 0f, CinemaTokens.buttonFocus(highlighted),
+        label = "pillGrow"
     )
     val light = animateFloatAsState(if (highlighted) 1f else 0f, CinemaTokens.buttonFocus(highlighted), label = "pillFill")
     Row(
         modifier = Modifier
-            .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+            // Every width gains the same 4 dp under focus, so a round button steps up more than a long one.
+            .graphicsLayer {
+                scaleX = scale.value * (1f + 4.dp.toPx() / size.width.coerceAtLeast(1f) * grow.value)
+                scaleY = scaleX
+            }
             .glass(RoundedCornerShape(16.5.dp), fill = fill, focusAmount = { light.value })
             .height(33.dp)
             .then(modifier),

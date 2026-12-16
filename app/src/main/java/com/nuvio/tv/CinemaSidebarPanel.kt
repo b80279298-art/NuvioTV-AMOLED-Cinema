@@ -380,6 +380,7 @@ private fun sidebarIcon(item: DrawerItem): ImageVector = when (item.route) {
     Screen.Library.route -> CinemaIcons.SideLibrary
     Screen.Settings.route -> CinemaIcons.SideSettings
     Screen.Calendar.route -> CinemaGlyphs.Calendar
+    Screen.LiveTv.route -> CinemaGlyphs.LiveTv
     else -> CinemaGlyphs.Compass
 }
 
@@ -424,16 +425,18 @@ private fun SidebarEntry(
                 )
             }
     ) {
-        Row(Modifier.fillMaxSize().padding(start = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxSize().graphicsLayer {
+            // The pill grows 160 to 164 dp; icon and label grow with it, as in the reference.
+            val grow = 1f + 0.025f * light
+            scaleX = grow
+            scaleY = grow
+        }.padding(start = 7.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(22.dp).background(
                     androidx.compose.ui.graphics.lerp(Color.White.copy(alpha = 0.1f), Color.Black.copy(alpha = 0.11f), light), CircleShape
                 ),
                 contentAlignment = Alignment.Center
-            ) { Icon(icon, null, tint = ink, modifier = Modifier.size(13.dp).graphicsLayer {
-                scaleX = 1f + 0.1f * light
-                scaleY = scaleX
-            }) }
+            ) { Icon(icon, null, tint = ink, modifier = Modifier.size(13.dp)) }
             Spacer(Modifier.width(7.5.dp))
             Text(label, style = ItemStyle, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
