@@ -16,6 +16,15 @@ An unofficial fork of [Nuvio TV](https://github.com/NuvioMedia/NuvioTV) with a c
 | ![Sidebar](docs/mockups/tv-sidebar.png) | ![Search](docs/mockups/tv-search.png) |
 | ![Home rows](docs/mockups/tv-home-rows.png) | ![Settings](docs/mockups/tv-settings.png) |
 
+### Mockups
+
+| | |
+| --- | --- |
+| ![TV mockup](docs/mockups/banners/nuviotv-tv-mockup-cinema.png) | ![TV mockup](docs/mockups/banners/nuviotv-tv-mockup.png) |
+| ![Banner](docs/mockups/banners/nuviotv-telegram-banner-cinema-1280x720.png) | ![Banner](docs/mockups/banners/nuviotv-telegram-banner-home-1280x720.png) |
+
+More in [docs/mockups/banners](docs/mockups/banners) and [docs/mockups/social](docs/mockups/social).
+
 ## What the fork adds
 
 - Cinema View: full-screen hero, glass surfaces and spring-based focus motion.
