@@ -18,14 +18,18 @@ An unofficial fork of [Nuvio TV](https://github.com/NuvioMedia/NuvioTV) with a c
 
 ### Mockups
 
-Apple TV-inspired design mockups (based on Nuvio TV, GPL-3.0).
+Apple TV-inspired mockups built from the latest app screenshots (based on Nuvio TV, GPL-3.0).
 
-| | |
-| --- | --- |
-| ![Cinema home on TV](docs/mockups/banners/nuviotv-tv-mockup-cinema.png)<br>Cinema home with a full-bleed hero and glass rows | ![Home on TV](docs/mockups/banners/nuviotv-tv-mockup.png)<br>Home screen on a TV |
-| ![Cinema banner](docs/mockups/banners/nuviotv-telegram-banner-cinema-1280x720.png)<br>Cinema view banner | ![Home banner](docs/mockups/banners/nuviotv-telegram-banner-home-1280x720.png)<br>Home view banner |
+![Cinema TV mockup](docs/mockups/banners/nuviotv-tv-mockup-cinema.png)
 
-More in [docs/mockups/banners](docs/mockups/banners) (banners) and [docs/mockups/social](docs/mockups/social) (dark and light social images).
+![Cinema banner](docs/mockups/banners/nuviotv-telegram-banner-cinema-1280x720.png)
+
+| | | |
+| --- | --- | --- |
+| ![1](docs/mockups/social/nuviotv-ig-01.png)<br>Cinema home with full-bleed hero | ![2](docs/mockups/social/nuviotv-ig-02.png) | ![3](docs/mockups/social/nuviotv-ig-03.png) |
+| ![4](docs/mockups/social/nuviotv-ig-04.png) | ![5](docs/mockups/social/nuviotv-ig-05.png) | ![6](docs/mockups/social/nuviotv-ig-06.png) |
+
+Light versions: [docs/mockups/social](docs/mockups/social) (`nuviotv-ig-light-*`).
 
 ## What the fork adds
 
