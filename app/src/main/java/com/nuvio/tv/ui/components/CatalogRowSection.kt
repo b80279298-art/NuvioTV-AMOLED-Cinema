@@ -301,6 +301,22 @@ internal fun CatalogRowSection(
     }
 
     val cinema = LocalCinemaStyle.current
+    // Load the focused title's artwork before it is pressed, so its card grows sharp.
+    var artworkAhead by remember { mutableStateOf<String?>(null) }
+    if (cinema) {
+        val context = LocalContext.current
+        LaunchedEffect(artworkAhead) {
+            val url = artworkAhead ?: return@LaunchedEffect
+            kotlinx.coroutines.delay(250)
+            val screen = context.resources.displayMetrics
+            coil3.SingletonImageLoader.get(context).execute(
+                coil3.request.ImageRequest.Builder(context)
+                    .data(url)
+                    .size(screen.widthPixels, screen.heightPixels)
+                    .build()
+            )
+        }
+    }
     val rowFocused = remember { mutableStateOf(false) }
     val sideInset = if (LocalCinemaStyle.current) CinemaTokens.SideMargin else NuvioTheme.spacing.xxxl
     Column(modifier = modifier.fillMaxWidth().onFocusChanged { rowFocused.value = it.hasFocus }.then(
@@ -474,6 +490,7 @@ internal fun CatalogRowSection(
                 }
                 val onFocusStable = remember(index) {
                     { focusedItem: MetaPreview ->
+                        artworkAhead = focusedItem.backdropUrl
                         latestOnItemFocus(focusedItem)
                         lastFocusedItemIndex.intValue = index
                         latestOnItemFocused(index)

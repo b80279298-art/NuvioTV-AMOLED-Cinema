@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.nuvio.tv.ui.theme.CinemaTokens
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -42,6 +43,11 @@ internal data class CinemaCardVisualElement(
     override fun InspectorInfo.inspectableProperties() {
         name = "cinemaCardVisual"
     }
+}
+
+/** While a title is closing, the card it returns to stays flat until this uptime. */
+internal object CinemaCardRest {
+    var until = 0L
 }
 
 internal class CinemaCardVisualNode(
@@ -133,6 +139,7 @@ internal class CinemaCardVisualNode(
 
         liftJob?.cancel()
         liftJob = coroutineScope.launch {
+            if (nowFocused) delay(CinemaCardRest.until - android.os.SystemClock.uptimeMillis())
             m.lift.animateTo(if (nowFocused) 1f else 0f, CinemaTokens.cardFocus(nowFocused))
             if (!nowFocused) {
                 zIndex = 0f

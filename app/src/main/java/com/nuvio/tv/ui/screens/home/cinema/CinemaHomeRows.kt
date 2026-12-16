@@ -79,8 +79,6 @@ import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.PLACEHOLDER_IMAGE_URL
 
 import com.nuvio.tv.domain.model.WatchProgress
-import com.nuvio.tv.domain.model.enabledAddons
-import com.nuvio.tv.domain.repository.AddonRepository
 import com.nuvio.tv.domain.repository.LibraryRepository
 import com.nuvio.tv.domain.repository.WatchProgressRepository
 import com.nuvio.tv.ui.components.PosterCardStyle
@@ -95,7 +93,6 @@ import com.nuvio.tv.ui.util.formatHeroRuntime
 import com.nuvio.tv.ui.util.localizedGenreLabel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlin.math.absoluteValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -114,7 +111,6 @@ internal val CinemaRowTitle = cinemaText(15.5f, 17f, FontWeight.Bold)
 internal enum class CinemaExtraRow(val key: String) {
     BANNER("cinema_banner"),
     MOODS("cinema_moods"),
-    ADDONS("cinema_addons"),
     LIBRARY("cinema_library"),
     TRAILERS("cinema_trailers"), COLLECTIONS("cinema_collections"),
     GENRES("cinema_genres"),
@@ -150,7 +146,7 @@ internal fun cinemaExtrasAfter(index: Int, count: Int): List<CinemaExtraRow> {
     fun at(wanted: Int) = wanted.coerceAtMost(count - 1) == index
     return buildList {
         if (at(5)) { add(CinemaExtraRow.BANNER); add(CinemaExtraRow.MOODS) }
-        if (at(7)) { add(CinemaExtraRow.ADDONS); add(CinemaExtraRow.LIBRARY) }
+        if (at(7)) { add(CinemaExtraRow.LIBRARY) }
         if (at(8)) {
             add(CinemaExtraRow.TRAILERS)
             add(CinemaExtraRow.COLLECTIONS)
@@ -164,21 +160,16 @@ internal fun cinemaExtrasAfter(index: Int, count: Int): List<CinemaExtraRow> {
 internal class CinemaRecent(val item: WatchProgress, val detail: String?)
 
 @Immutable
-internal class CinemaAddon(val id: String, val name: String, val logo: String?)
-
-@Immutable
 internal class CinemaHomeExtras(
     val library: List<MetaPreview> = emptyList(),
-    val recent: List<CinemaRecent> = emptyList(),
-    val addons: List<CinemaAddon> = emptyList()
+    val recent: List<CinemaRecent> = emptyList()
 )
 
-/** The rows Home draws from things the app already keeps: the library, the history, the add-ons. */
+/** The rows Home draws from things the app already keeps: the library and the history. */
 @HiltViewModel
 internal class CinemaHomeExtrasViewModel @Inject constructor(
     libraryRepository: LibraryRepository,
-    watchProgressRepository: WatchProgressRepository,
-    addonRepository: AddonRepository
+    watchProgressRepository: WatchProgressRepository
 ) : ViewModel() {
     val extras: StateFlow<CinemaHomeExtras> = combine(
         libraryRepository.libraryItems.map { entries ->
@@ -187,15 +178,11 @@ internal class CinemaHomeExtrasViewModel @Inject constructor(
         watchProgressRepository.allProgress.map { all ->
             all.asSequence().filter { it.isCompleted() }.sortedByDescending { it.lastWatched }
                 .distinctBy { it.contentId }.take(ROW_LIMIT).toList()
-        }.distinctUntilChanged(),
-        addonRepository.getInstalledAddons().map { addons ->
-            addons.enabledAddons().take(ROW_LIMIT).map { Triple(it.baseUrl, it.displayName, it.logo) }
         }.distinctUntilChanged()
-    ) { library, recent, addons ->
+    ) { library, recent ->
         CinemaHomeExtras(
             library = library,
-            recent = recent.map { CinemaRecent(it, it.recentDetail()) },
-            addons = addons.map { (id, name, logo) -> CinemaAddon(id, name, logo) }
+            recent = recent.map { CinemaRecent(it, it.recentDetail()) }
         )
     }
         .flowOn(Dispatchers.Default)
@@ -563,62 +550,6 @@ internal fun CinemaMoodTile(
             maxLines = 2,
             modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 8.dp, bottom = 6.dp)
         )
-    }
-}
-
-private val AddonColors = listOf(
-    Color(0xFFB3234A), Color(0xFFD5491D), Color(0xFF2E6FD1), Color(0xFF7A3FC4), Color(0xFF138A72), Color(0xFFC08A1E)
-)
-
-/** The add-ons in use: art above, a block of colour with the name below. */
-@Composable
-internal fun CinemaAddonsRow(
-    addons: List<CinemaAddon>,
-    rows: List<CatalogRow>,
-    style: PosterCardStyle,
-    anchor: CinemaRowAnchor,
-    onClick: (addon: CinemaAddon, hasShelves: Boolean) -> Unit
-) = CinemaCardRow(stringResource(R.string.cinema_row_addons), addons, anchor, key = { it.id }) { index, addon, onFocus, requester ->
-    val context = LocalContext.current
-    val density = LocalDensity.current
-    val artHeight = style.height - 71.dp
-    val poster = remember(addon.id, rows) {
-        rows.firstOrNull { it.addonBaseUrl == addon.id }?.items?.firstOrNull()?.poster?.takeIf { it != PLACEHOLDER_IMAGE_URL }
-    }
-    val hasShelves = remember(addon.id, rows) { rows.any { it.addonBaseUrl == addon.id } }
-    CinemaTile(addon.name, style, onFocus, { onClick(addon, hasShelves) }, requester) {
-        Column(Modifier.fillMaxSize()) {
-            Box(
-                Modifier.fillMaxWidth().height(artHeight).background(Color(0xFF1C1D1D)),
-                contentAlignment = Alignment.Center
-            ) {
-                if (poster != null) {
-                    CardPicture(
-                        remember(poster, density) {
-                            with(density) { cardArtRequest(context, poster, style.width.roundToPx(), artHeight.roundToPx()) }
-                        },
-                        null
-                    )
-                } else if (!addon.logo.isNullOrBlank()) {
-                    AsyncImage(addon.logo, null, Modifier.size(56.dp).clip(SmallPosterShape), contentScale = ContentScale.Fit)
-                }
-            }
-            Box(
-                Modifier.fillMaxWidth().height(71.dp)
-                    .background(AddonColors[(addon.name.hashCode().absoluteValue) % AddonColors.size])
-                    .padding(horizontal = 8.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    addon.name,
-                    style = cinemaText(14.5f, 18f, FontWeight.Bold),
-                    color = Color.White,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
     }
 }
 

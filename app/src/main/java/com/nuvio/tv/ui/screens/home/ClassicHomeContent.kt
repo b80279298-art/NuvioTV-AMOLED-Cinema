@@ -786,10 +786,6 @@ fun ClassicHomeContent(
                     onOpenGenre(it.genre, com.nuvio.tv.ui.util.localizedGenreLabel(context, it.genre), genres.indexOf(it))
                 }
             }
-            CinemaExtraRow.ADDONS ->
-                CinemaAddonsRow(cinemaExtras?.addons.orEmpty(), catalogs, posterCardStyle, anchor) { addon, hasShelves ->
-                    if (hasShelves) onOpenAddon(addon.id, addon.name) else onOpenAddons()
-                }
             CinemaExtraRow.COLLECTIONS -> CinemaCollectionsRow(catalogs, posterCardStyle, anchor) { row, colour ->
                 onOpenCollection(row.catalogId, row.addonId, row.apiType, colour)
             }
@@ -1264,7 +1260,6 @@ private fun CinemaExtraRow.isEmpty(extras: CinemaHomeExtras?, topics: CinemaTopi
     CinemaExtraRow.COLLECTIONS, CinemaExtraRow.BANNER -> false
     CinemaExtraRow.MOODS -> topics?.moods.isNullOrEmpty()
     CinemaExtraRow.GENRES -> topics?.genres.isNullOrEmpty()
-    CinemaExtraRow.ADDONS -> extras?.addons.isNullOrEmpty()
     CinemaExtraRow.LIBRARY -> extras?.library.isNullOrEmpty()
     CinemaExtraRow.RECENT -> extras?.recent.isNullOrEmpty()
 }

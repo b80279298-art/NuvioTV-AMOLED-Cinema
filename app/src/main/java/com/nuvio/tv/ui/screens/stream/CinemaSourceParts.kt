@@ -82,44 +82,51 @@ internal object SourceText {
 
 private val Muted = Color.White.copy(alpha = 0.58f)
 private val RowFill = Color.White.copy(alpha = 0.1f)
-private val RowShape = RoundedCornerShape(14.dp)
-private val BadgeShape = RoundedCornerShape(3.dp)
+private val RowShape = RoundedCornerShape(50)
+private val BadgeShape = RoundedCornerShape(50)
 private val Ghost = Color.White.copy(alpha = 0.13f)
 
-/** "S1 E1 · Pilot", or the genres and year of a film, and where it will resume. */
+/** The title's name, then the episode or the year, length and genres, and where it will resume. */
 @Composable
 internal fun SourceTitleLines(state: StreamScreenUiState, resumeText: String?) {
     val context = LocalContext.current
     val season = state.season
     val episode = state.episode
     val episodic = state.isEpisode && season != null && episode != null
+    val genres = remember(state.genres, context) {
+        state.genres.orEmpty().split(",", "•", "·").map { it.trim() }.filter { it.isNotEmpty() }.take(2)
+            .joinToString(" · ") { localizedGenreLabel(context, it) }
+    }
+    val length = state.runtime?.toString()?.takeIf { it.isNotBlank() && it != "0" }
+        ?.let { if (it.all(Char::isDigit)) "$it min" else it }
     val first = if (episodic) {
         listOfNotNull(
             stringResource(R.string.stream_episode_label, season ?: 0, episode ?: 0),
             state.episodeName?.takeIf { it.isNotBlank() }
         ).joinToString(" · ")
-    } else {
-        remember(state.genres, context) {
-            state.genres.orEmpty().split(",", "•", "·").map { it.trim() }.filter { it.isNotEmpty() }.take(2)
-                .joinToString(" · ") { localizedGenreLabel(context, it) }
-        }
-    }
-    val length = state.runtime?.toString()?.takeIf { it.isNotBlank() && it != "0" }
-        ?.let { if (it.all(Char::isDigit)) "$it min" else it }
+    } else ""
     val second = listOfNotNull(
         state.year?.toString()?.takeIf { it.isNotBlank() && !episodic },
         length,
+        genres.takeIf { !episodic && it.isNotEmpty() },
         resumeText
     ).joinToString(" · ")
+    Text(state.title, style = SourceText.FactTitle, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
     if (first.isNotEmpty()) {
-        Text(first, style = SourceText.Size, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(
+            first, style = SourceText.Line, color = Color.White, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp)
+        )
     }
     if (second.isNotEmpty()) {
-        Text(second, style = SourceText.Line, color = Muted, maxLines = 2, modifier = Modifier.padding(top = 4.dp))
+        Text(
+            second, style = SourceText.Fact, color = Muted, maxLines = 2,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp)
+        )
     }
 }
 
-/** Everything known about the result under focus, or how the search is going. */
+/** The result under focus, or how the search is going. */
 @Composable
 internal fun SourceFacts(source: CinemaSource?, waiting: Boolean, tabs: List<SourceChipItem>) {
     Crossfade(source, animationSpec = tween(160), label = "sourceFacts") { shown ->
@@ -148,33 +155,23 @@ internal fun SourceFacts(source: CinemaSource?, waiting: Boolean, tabs: List<Sou
     }
 }
 
+/** What the rows do not already say about the result under focus. */
 @Composable
 private fun Facts(source: CinemaSource) {
-    Text(
-        listOfNotNull(source.heightLabel, releaseName(source.release)).joinToString(" · ").ifEmpty { source.name },
-        style = SourceText.FactTitle,
-        color = Color.White,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis
-    )
+    val languages = source.languages.map { languageName(it) }
+    Fact(R.string.cinema_sources_video, (listOfNotNull(source.codec) + source.picture).joinToString(" · "))
+    Fact(R.string.cinema_player_language, languages.joinToString(", "))
+    Fact(R.string.cinema_sources_subtitles, source.stream.subtitles.size.takeIf { it > 0 }?.toString())
+    Fact(R.string.cinema_sources_seeders, source.seeders?.toString())
     val file = source.fileName.ifEmpty { source.name }
     if (file.isNotEmpty()) Text(
         file,
         style = SourceText.File,
         color = Muted,
-        maxLines = 4,
+        maxLines = 2,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(top = 5.dp)
+        modifier = Modifier.padding(top = 3.dp)
     )
-    Spacer(Modifier.height(12.dp))
-    val languages = source.languages.map { languageName(it) }
-    Fact(R.string.cinema_sources_addon, addonName(source))
-    Fact(R.string.stream_info_size, source.sizeBytes?.let { sizeText(it) })
-    Fact(R.string.cinema_sources_video, (listOfNotNull(source.codec) + source.picture).joinToString(" · "))
-    Fact(R.string.cinema_sources_sound, source.sound.joinToString(" "))
-    Fact(R.string.cinema_player_language, languages.joinToString(", "))
-    Fact(R.string.cinema_sources_subtitles, source.stream.subtitles.size.takeIf { it > 0 }?.toString())
-    Fact(R.string.cinema_sources_seeders, source.seeders?.toString())
     if (source.stream.badges.isNotEmpty()) {
         StreamBadgeChips(badges = source.stream.badges, modifier = Modifier.padding(top = 8.dp))
     }
@@ -183,7 +180,7 @@ private fun Facts(source: CinemaSource) {
 @Composable
 private fun Fact(label: Int, value: String?) {
     if (value.isNullOrBlank()) return
-    Row(Modifier.padding(bottom = 7.dp)) {
+    Row(Modifier.padding(bottom = 5.dp)) {
         Text(
             stringResource(label),
             style = SourceText.Fact,
@@ -198,7 +195,7 @@ private fun Fact(label: Int, value: String?) {
 private fun addonName(source: CinemaSource) =
     source.stream.pluginSourceName?.takeIf { it.isNotBlank() } ?: source.stream.addonName
 
-/** One result. Left and Right go to the previous or next add-on. */
+/** One result. Left and Right go to the previous or next add-on, Up from the first one to the tabs. */
 @Composable
 internal fun SourceRow(
     source: CinemaSource,
@@ -206,7 +203,7 @@ internal fun SourceRow(
     onFocus: (CinemaSource) -> Unit,
     onClick: () -> Unit,
     onSide: (Int) -> Unit,
-    onVertical: (Int) -> Unit,
+    onVertical: (Int, Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -243,7 +240,7 @@ internal fun SourceRow(
                         true
                     }
                     vertical != null -> {
-                        onVertical(vertical)
+                        onVertical(vertical, native.repeatCount > 0)
                         true
                     }
                     else -> false
@@ -254,7 +251,7 @@ internal fun SourceRow(
             modifier = Modifier
                 .fillMaxSize()
                 .drawBehind { drawRect(fill.value) }
-                .padding(horizontal = 15.dp),
+                .padding(horizontal = 22.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -312,7 +309,7 @@ private fun SourceBadge(text: String, ink: Color) {
         modifier = Modifier
             .padding(start = 5.dp)
             .border(0.75.dp, ink.copy(alpha = 0.45f), BadgeShape)
-            .padding(horizontal = 4.dp, vertical = 1.dp)
+            .padding(horizontal = 6.dp, vertical = 1.dp)
     )
 }
 

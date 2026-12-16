@@ -112,7 +112,7 @@ internal fun CinemaEpisode(
                 ImageRequest.Builder(context).data(episode.thumbnail).crossfade(false).size(w, h)
                     .transformations(BlurTransformation()).build()
             } else {
-                cardArtRequest(context, episode.thumbnail, w, h, shadeFrom = 0.55f, shadeTo = 0.6f)
+                cardArtRequest(context, episode.thumbnail, w, h, shadeFrom = 0.55f, shadeTo = 0.6f).newBuilder().crossfade(200).build()
             }
         }
     }
@@ -243,8 +243,8 @@ internal fun CinemaTrailer(
             cardArtRequest(
                 context, item.poster,
                 CinemaDetailSize.EpisodeWidth.roundToPx(), CinemaDetailSize.TrailerHeight.roundToPx(),
-                shadeFrom = 0.45f, shadeTo = 0.78f
-            )
+                shadeFrom = 0.5f, shadeTo = 0.5f, frost = true
+            ).newBuilder().crossfade(200).build()
         }
     }
     LightweightBoxCard(

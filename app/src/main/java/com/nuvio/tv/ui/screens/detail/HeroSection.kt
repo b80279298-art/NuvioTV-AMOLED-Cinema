@@ -254,8 +254,8 @@ fun HeroContentSection(
                             if (cinema) {
                                 Modifier
                                     .padding(bottom = if (isTrailerPlaying) logoBottomPadding else 11.5.dp)
-                                    .height(if (isTrailerPlaying) 50.dp else 95.dp)
-                                    .width(280.dp)
+                                    .height(if (isTrailerPlaying) 50.dp else 63.dp)
+                                    .width(210.dp)
                             } else {
                                 Modifier
                                     .height(logoHeight)
@@ -460,10 +460,10 @@ fun HeroContentSection(
                             modifier = Modifier.cinemaEnter(2).padding(top = 9.dp)
                         )
                         Spacer(modifier = Modifier.height(16.5.dp))
-                        Box(Modifier.cinemaEnter(3).fillMaxWidth()) {
+                        Box(Modifier.cinemaEnter(3).fillMaxWidth(), contentAlignment = Alignment.BottomStart) {
                             CinemaStarring(
                                 meta,
-                                Modifier.align(Alignment.CenterEnd).graphicsLayer {
+                                Modifier.align(Alignment.BottomEnd).graphicsLayer {
                                     translationX = -(25.dp.toPx() + 92.5.dp.toPx() * (1f - (page?.wide?.value ?: 1f)))
                                 }
                             )

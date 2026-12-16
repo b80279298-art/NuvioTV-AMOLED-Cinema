@@ -1,3 +1,24 @@
+# Nuvio TV 1.2.0-beta.8
+
+## 16 December 2026
+
+### New
+- A title card now plays its trailer inside the card shortly after it opens. Press Up to watch it full screen with controls.
+
+### Improved
+- Card open and close rebuilt: smoother growth from the poster, artwork ready sooner, gentler paging between titles.
+- Trailer cards have a softer, shaded caption area, and black bars are trimmed from YouTube thumbnails.
+- "Choose a Source" page redesigned: add-on tabs with Refresh and All first, Filter at the end, and details for the focused result.
+- Title pages show basic info right away when extra metadata is slow to load.
+
+### Fixed
+- Source page navigation: Left/Right moves between add-ons, Down returns to the result you left, and holding Up stops at the first result.
+- Add-on donation and chat links are listed below real sources.
+- The sidebar no longer flashes while a title card is closing.
+
+### Removed
+- The add-ons row on Home.
+
 # Nuvio TV 1.2.0-beta.7
 
 ## 16 December 2026

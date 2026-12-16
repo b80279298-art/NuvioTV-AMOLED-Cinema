@@ -214,8 +214,8 @@ private fun PlaybackNavHost(
             if (isStreamToPlayer(from, to) && isAutoPlayNav) {
                 ExitTransition.None
             } else if (cardExpand.path?.connects(initialState, targetState) == true) {
-                // Keep the shelf fully visible behind the expanding artwork.
-                fadeOut(tween(900), targetAlpha = 1f)
+                // The shelf stays until the page colour behind the card is solid, then is not painted.
+                fadeOut(tween(durationMillis = 1, delayMillis = 360))
             } else if (sidebarSwap(from, to)) {
                 fadeOut(CinemaTokens.libraryFade)
             } else if (cinema && (from.startsWith("player/") || to.startsWith("player/"))) {
@@ -501,7 +501,11 @@ private fun PlaybackNavHost(
             val heroBackdropUrl = detailArgs?.getString("heroBackdropUrl")?.takeIf { it.isNotBlank() }
             val playOnLoad = detailArgs?.getString("playOnLoad")?.toBooleanStrictOrNull() == true
             val manualSelection = detailArgs?.getString("manualSelection")?.toBooleanStrictOrNull() == true
-            CardTransition(cardExpand.path?.takeIf { it.detail == backStackEntry.id }) {
+            val cardPath = cardExpand.path?.takeIf { it.detail == backStackEntry.id }
+            CardTransition(
+                    cardPath, cardExpand.tint, cardExpand.art.takeIf { cardExpand.artFor == cardPath?.detail },
+                    cardExpand.poster?.takeIf { it.first == cardPath?.source }?.second
+                ) {
             DetailChildHost(parentNavController = navController) { childNav ->
             MetaDetailsScreen(
                 returnFocusSeason = returnFocusSeason,

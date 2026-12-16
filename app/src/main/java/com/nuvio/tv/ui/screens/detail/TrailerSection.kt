@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.detail
 
+import com.nuvio.tv.ui.components.CinemaShadow
+import com.nuvio.tv.ui.components.shadowRoom
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.compose.foundation.layout.Arrangement
@@ -197,6 +199,8 @@ fun TrailerSection(
         LazyRow(
             state = listState,
             modifier = Modifier
+                // A lazy row cuts off what hangs far below it, which left the focus shadow a hard edge.
+                .then(if (cinema) Modifier.shadowRoom(CinemaShadow.Room) else Modifier)
                 .fillMaxWidth()
                 .then(if (sectionFocusRequester != null) Modifier.focusRequester(sectionFocusRequester) else Modifier)
                 .focusRestorer {
@@ -206,7 +210,9 @@ fun TrailerSection(
                     }
                 }
                 .focusGroup(),
-            contentPadding = if (cinema) PaddingValues(horizontal = CinemaTokens.SideMargin)
+            contentPadding = if (cinema) PaddingValues(
+                start = CinemaTokens.SideMargin, end = CinemaTokens.SideMargin, bottom = CinemaShadow.Room
+            )
                 else PaddingValues(horizontal = NuvioTheme.spacing.xxxl, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(if (cinema) CinemaTokens.CardGap else NuvioTheme.spacing.md)
         ) {

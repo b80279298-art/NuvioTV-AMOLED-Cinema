@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.detail
 
+import androidx.compose.ui.unit.sp
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Paint
@@ -50,6 +51,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -107,6 +110,8 @@ internal object CinemaShelf {
         paging = false
     }
 
+    fun backdropOf(id: String?): String? = titles.firstOrNull { it.id == id }?.backdropUrl
+
     fun sourceOf(item: MetaPreview): String? = item.sourceAddonBaseUrl ?: source
 
     fun around(id: String?): CinemaNeighbours? {
@@ -140,7 +145,7 @@ internal const val CINEMA_PAGE_MS = 250
 
 internal val FrameSide = 60.dp
 internal val FrameTop = 20.dp
-internal val FrameRadius = 20.dp
+internal val FrameRadius = 18.dp
 private val FramePitch = 860.dp
 
 /** The heights the page is laid out on, for a 540 dp tall screen. */
@@ -152,7 +157,7 @@ internal object CinemaDetailSize {
     val EpisodeWidth = 205.dp
     val EpisodeHeight = 115.dp
     val EpisodeTextHeight = 106.dp
-    val TrailerHeight = 150.dp
+    val TrailerHeight = 139.dp
     val Person = 130.dp
     /** Where the middle of a row's pictures rests, from the top of the screen. */
     const val CENTRE = 0.5f
@@ -193,6 +198,13 @@ internal fun Modifier.cinemaFrame(motion: CinemaPageMotion, step: Int = 0): Modi
     }
 }
 
+/** Artwork slides inside its card at under half the card's own speed, by where the card sits on screen. */
+internal fun Modifier.cinemaParallax(motion: CinemaPageMotion, step: Int = 0): Modifier = drawWithContent {
+    // The reference moves the picture by the card's offset in screens times half the card's width.
+    val shift = (motion.paging.value - step) * FramePitch.toPx() * (840f / 1920f)
+    translate(left = shift) { this@drawWithContent.drawContent() }
+}
+
 /** The titles either side, showing at the edges of the screen. */
 @Composable
 internal fun CinemaNeighbourCards(
@@ -221,8 +233,9 @@ internal fun CinemaNeighbourCards(
                 .drawWithContent {
                     drawContent()
                     val arrived = (motion.paging.value * step).coerceIn(0f, 1f)
-                    drawRect(CinemaTokens.Page, alpha = 0.55f * (1f - arrived))
+                    drawRect(CinemaTokens.Page, alpha = 0.6f * (1f - arrived))
                 }
+                .cinemaParallax(motion, step)
         )
     }
 }
@@ -247,16 +260,58 @@ internal fun cinemaScrim(rtl: Boolean): ImageBitmap {
     }
     val pixels = IntArray(w * h)
     for (y in 0 until h) {
-        val fromBottom = 1f - (y + 0.5f) / h
-        val below = ramp(fromBottom, 0.06f to 1f, 0.26f to 0.6f, 0.58f to 0f)
+        val v = (y + 0.5f) / h
+        val below = ramp(
+            v, 0.64f to 0f, 0.71f to 0.03f, 0.78f to 0.14f, 0.84f to 0.27f,
+            0.91f to 0.41f, 0.95f to 0.54f, 1f to 0.68f
+        )
         for (x in 0 until w) {
-            val from = (if (rtl) w - 1 - x else x).toFloat() / w
-            val side = ramp(from, 0f to 0.72f, 0.46f to 0.2f, 0.66f to 0f)
-            val alpha = 1f - (1f - side) * (1f - below)
+            val u = ((if (rtl) w - 1 - x else x) + 0.5f) / w
+            val side = ramp((u * 0.41f - (v - 0.6f) * 0.1f) / 0.1781f, 0f to 0.14f, 1f to 0f)
+            val away = (0.667f - u) / 0.5625f
+            val corner = ramp(
+                kotlin.math.sqrt(v * v + away * away) / 1.88f,
+                0f to 0f, 0.19f to 0.04f, 0.36f to 0.15f, 0.51f to 0.3f, 0.53f to 0.33f,
+                0.65f to 0.49f, 0.77f to 0.67f, 0.89f to 0.85f, 1f to 1f
+            )
+            val alpha = 1f - (1f - below) * (1f - side) * (1f - corner)
             pixels[y * w + x] = (alpha * 255f + 0.5f).toInt().coerceIn(0, 255) shl 24
         }
     }
     return Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888).asImageBitmap()
+}
+
+/** The page's own colour everywhere but the card, so a trailer underneath shows only inside it. */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawAroundCinemaCard(wide: Float) {
+    val rest = (1f - wide).coerceIn(0f, 1f)
+    val side = FrameSide.toPx() * rest
+    val radius = CornerRadius(FrameRadius.toPx() * rest)
+    val card = androidx.compose.ui.graphics.Path().apply {
+        addRoundRect(
+            androidx.compose.ui.geometry.RoundRect(
+                side, FrameTop.toPx() * rest, size.width - side, size.height + radius.y, radius
+            )
+        )
+    }
+    clipPath(card, androidx.compose.ui.graphics.ClipOp.Difference) { drawRect(CinemaTokens.Page) }
+}
+
+/** The hairline round the top and sides of the page while it is a card; [wide] is 1 when it is not. */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCinemaCardEdge(wide: Float) {
+    val rest = 1f - wide
+    if (rest <= 0f) return
+    val line = 0.5.dp.toPx()
+    val side = FrameSide.toPx() * rest + line / 2f
+    val top = FrameTop.toPx() * rest + line / 2f
+    val radius = FrameRadius.toPx() * rest
+    drawRoundRect(
+        color = Color.White,
+        topLeft = androidx.compose.ui.geometry.Offset(side, top),
+        size = androidx.compose.ui.geometry.Size(size.width - 2f * side, size.height + radius),
+        cornerRadius = CornerRadius(radius),
+        alpha = 0.08f,
+        style = androidx.compose.ui.graphics.drawscope.Stroke(line)
+    )
 }
 
 internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawStretched(image: ImageBitmap, alpha: Float) {
@@ -721,5 +776,46 @@ internal fun rememberCinemaPageMotion(framed: Boolean, low: Boolean, paging: Ani
     val lowState = animateFloatAsState(if (low) 1f else 0f, tween(400), label = "pageLow")
     return remember(framed, wide, lowState, paging) {
         CinemaPageMotion(wide, lowState, paging.asState(), framed)
+    }
+}
+
+/** The arrow and words at the top of the card while its trailer plays: Up opens it with controls. */
+@androidx.compose.runtime.Composable
+internal fun CinemaPressUpHint() {
+    val arrow = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    val words = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        arrow.animateTo(1f, androidx.compose.animation.core.tween(500))
+        words.animateTo(1f, androidx.compose.animation.core.tween(300))
+    }
+    val grey = androidx.compose.ui.graphics.Color(0xFFD9D9D9)
+    androidx.compose.foundation.layout.Column(
+        Modifier.fillMaxWidth().padding(top = 32.dp),
+        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+    ) {
+        androidx.compose.foundation.Canvas(
+            Modifier.size(26.dp, 12.dp).graphicsLayer { alpha = arrow.value }
+        ) {
+            val edge = 2.5.dp.toPx()
+            val peak = androidx.compose.ui.geometry.Offset(size.width / 2, edge)
+            for (x in floatArrayOf(edge, size.width - edge)) drawLine(
+                grey, androidx.compose.ui.geometry.Offset(x, size.height - edge), peak, edge,
+                androidx.compose.ui.graphics.StrokeCap.Round
+            )
+        }
+        androidx.tv.material3.Text(
+            androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.cinema_press_up_hint),
+            color = grey,
+            style = androidx.compose.ui.text.TextStyle(
+                fontSize = 12.sp,
+                shadow = androidx.compose.ui.graphics.Shadow(
+                    androidx.compose.ui.graphics.Color(0x80000000), androidx.compose.ui.geometry.Offset(0f, 2f), 5f
+                )
+            ),
+            modifier = Modifier.padding(top = 4.dp).graphicsLayer {
+                alpha = words.value
+                translationY = 10.dp.toPx() * (1f - words.value)
+            }
+        )
     }
 }

@@ -173,6 +173,9 @@ class MetaDetailsViewModel @Inject constructor(
     private var trailerDelayMs = 7000L
     private var trailerAutoplayEnabled = false
     private var trailerPlayInBackground = false
+
+    /** A title card plays its trailer inside itself, two seconds after it opens. */
+    var cardTrailer = false
     private var trailerHasPlayed = false
     private var trailerHandoffActive = false
     private var trailerUrlIsExternal = false
@@ -1104,7 +1107,14 @@ class MetaDetailsViewModel @Inject constructor(
 
     private suspend fun applyMetaWithEnrichment(meta: Meta) {
         if (!isServerItem) loadMoreLikeThisAsync(meta)
-        val enriched = if (isServerItem) meta else enrichMeta(meta)
+        // Enrichment is several network calls. If it is slow, show what the add-on sent and fill in after.
+        val enriched = if (isServerItem) meta else kotlinx.coroutines.coroutineScope {
+            val enrichment = async { enrichMeta(meta) }
+            kotlinx.coroutines.withTimeoutOrNull(250L) { enrichment.await() } ?: run {
+                applyMeta(withHandoffTrailer(meta), null, cachedMdbListRatings(meta))
+                enrichment.await()
+            }
+        }
 
         syncEffectiveContentId(enriched)
         val cachedNextToWatch = metaDetailsSessionState.getNextToWatch(
@@ -3341,12 +3351,13 @@ class MetaDetailsViewModel @Inject constructor(
         if (!isPlayButtonFocused) return
 
         idleTimerJob = viewModelScope.launch {
-            delay(trailerDelayMs)
+            val behind = trailerPlayInBackground || cardTrailer
+            delay(if (cardTrailer) minOf(trailerDelayMs, 2_000L) else trailerDelayMs)
             setTrailerPlaybackState(
-                isPlaying = !trailerPlayInBackground,
+                isPlaying = !behind,
                 showControls = false,
                 hideLogo = false,
-                isBackgroundPlaying = trailerPlayInBackground
+                isBackgroundPlaying = behind
             )
         }
     }

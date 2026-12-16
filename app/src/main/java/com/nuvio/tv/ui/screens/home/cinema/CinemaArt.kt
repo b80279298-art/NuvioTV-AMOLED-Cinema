@@ -26,9 +26,11 @@ internal class CardArt(
     private val height: Int,
     /** Where the shade begins, as a fraction of the height; 1 paints none. */
     private val shadeFrom: Float,
-    private val shadeTo: Float
+    private val shadeTo: Float,
+    /** Softens the picture under the words, as their trailer cards do. */
+    private val frost: Boolean = false
 ) : Transformation() {
-    override val cacheKey = "cardArt-$width-$height-$shadeFrom-$shadeTo"
+    override val cacheKey = "cardArt-$width-$height-$shadeFrom-$shadeTo-$frost"
 
     override suspend fun transform(input: Bitmap, size: Size): Bitmap {
         val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -41,7 +43,32 @@ internal class CardArt(
         // Faces sit in the upper part of most pictures, so a tall one loses more from the bottom.
         val top = (height - h) * 0.3f
         canvas.drawBitmap(input, null, RectF(left, top, left + w, top + h), paint)
-        if (shadeFrom < 1f) {
+        if (frost) {
+            val from = (height * 0.55f).toInt()
+            val strip = Bitmap.createBitmap(output, 0, from, width, height - from)
+            val tiny = Bitmap.createScaledBitmap(strip, width / 16, (height - from) / 16, true)
+            val soft = Bitmap.createScaledBitmap(tiny, width / 4, (height - from) / 4, true)
+            val layer = canvas.saveLayer(0f, from.toFloat(), width.toFloat(), height.toFloat(), null)
+            canvas.drawBitmap(soft, null, RectF(0f, from.toFloat(), width.toFloat(), height.toFloat()), paint)
+            val mask = Paint()
+            mask.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
+            mask.shader = LinearGradient(
+                0f, from.toFloat(), 0f, height * 0.8f, 0, -0x1000000, Shader.TileMode.CLAMP
+            )
+            canvas.drawRect(0f, from.toFloat(), width.toFloat(), height.toFloat(), mask)
+            canvas.restoreToCount(layer)
+        }
+        if (frost) {
+            // The shade their own lockup draws over the picture: dark grey, from just past halfway.
+            fun grey(alpha: Float) = ((alpha * 255).roundToInt() shl 24) or 0x282828
+            paint.shader = LinearGradient(
+                0f, 0f, 0f, height.toFloat(),
+                intArrayOf(0, 0, grey(.0832f), grey(.2688f), grey(.4736f), grey(.6144f), grey(.64f)),
+                floatArrayOf(0f, .53f, .65f, .74f, .83f, .91f, 1f),
+                Shader.TileMode.CLAMP
+            )
+            canvas.drawRect(0f, height * .53f, width.toFloat(), height.toFloat(), paint)
+        } else if (shadeFrom < 1f) {
             fun dark(alpha: Float) = (alpha * 255).roundToInt() shl 24
             paint.shader = LinearGradient(
                 0f, height * shadeFrom, 0f, height.toFloat(),
@@ -64,13 +91,33 @@ internal fun cardArtRequest(
     width: Int,
     height: Int,
     shadeFrom: Float = 1f,
-    shadeTo: Float = 0.85f
+    shadeTo: Float = 0.85f,
+    frost: Boolean = false
 ): ImageRequest = ImageRequest.Builder(context)
     .data(url)
     .crossfade(false)
     .size(width, height)
-    .transformations(CardArt(width, height, shadeFrom, shadeTo))
+    // YouTube's hqdefault is a 16:9 picture inside a 4:3 one: the black bars are cut off first.
+    .transformations(
+        listOfNotNull(
+            Unbar.takeIf { url?.endsWith("/hqdefault.jpg") == true },
+            CardArt(width, height, shadeFrom, shadeTo, frost)
+        )
+    )
     .build()
+
+private object Unbar : coil3.transform.Transformation() {
+    override val cacheKey = "unbar16x9"
+
+    override suspend fun transform(
+        input: android.graphics.Bitmap,
+        size: coil3.size.Size
+    ): android.graphics.Bitmap {
+        val height = input.width * 9 / 16
+        if (height >= input.height) return input
+        return android.graphics.Bitmap.createBitmap(input, 0, (input.height - height) / 2, input.width, height)
+    }
+}
 
 /**
  * A poster as Home shows it, decoded at the size it has under focus so it stays sharp when it

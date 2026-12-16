@@ -157,7 +157,15 @@ internal fun CinemaSidebar(
     val panelHeight = FirstItemTop - PanelTop + ItemStep * drawerItems.size + 2.5.dp
     val shape = remember(labelWidth, panelHeight, rtl) { GrowingShape(progress, labelWidth.value, panelHeight.value) }
 
-    val visible = expanded || switcherOpen || !place.hidden
+    // While a title is closing onto the page, the page has not yet said whether it is scrolled.
+    var settled by remember {
+        mutableStateOf(android.os.SystemClock.uptimeMillis() >= com.nuvio.tv.ui.components.CinemaCardRest.until)
+    }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(com.nuvio.tv.ui.components.CinemaCardRest.until + 100 - android.os.SystemClock.uptimeMillis())
+        settled = true
+    }
+    val visible = expanded || switcherOpen || (settled && !place.hidden)
     val shown = animateFloatAsState(if (visible) 1f else 0f, CinemaTokens.sidebar, label = "placeShown")
     val lit = animateFloatAsState(
         if (place.labelFocused && !expanded && !switcherOpen) 1f else 0f, tween(140), label = "placeLit"

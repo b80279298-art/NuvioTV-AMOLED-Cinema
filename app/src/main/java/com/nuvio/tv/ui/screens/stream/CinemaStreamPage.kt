@@ -40,6 +40,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -84,11 +91,15 @@ import kotlinx.coroutines.withContext
 
 private val PageShade =
     Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.18f), Color.Black.copy(alpha = 0.45f)))
-private val SourceListTop = 126.dp
+private val SourceListTop = 122.dp
+private val PosterWidth = 192.dp
+private val PosterHeight = 288.dp
+private val PosterShape = RoundedCornerShape(12.dp)
+private val ContentStart = 288.dp
 private val HomeSourceFocusCentre = 260.dp
 private val SourceRowHeight = 52.dp
 
-private enum class SourceMenu { QUALITY, LANGUAGE, SORT }
+private enum class SourceMenu { ROOT, QUALITY, LANGUAGE, SORT }
 
 /**
  * Where a title can be played from. It shows what [StreamScreen] has found and reports choices back;
@@ -117,6 +128,8 @@ internal fun CinemaStreamPage(
     var sort by rememberSaveable { mutableStateOf(CinemaSourceSort.RECOMMENDED) }
     var menu by remember { mutableStateOf<SourceMenu?>(null) }
     var menuRight by remember { mutableFloatStateOf(0f) }
+    var menuFrom by remember { mutableStateOf(SourceMenu.QUALITY) }
+    val filterRight = remember { floatArrayOf(0f) }
     var current by remember { mutableStateOf<CinemaSource?>(null) }
     // Until a key is pressed the page keeps the best result under focus as better ones arrive.
     var steered by rememberSaveable { mutableStateOf(false) }
@@ -148,16 +161,13 @@ internal fun CinemaStreamPage(
     val firstRow = remember { FocusRequester() }
     val restoredRow = remember { FocusRequester() }
     val allTab = remember { FocusRequester() }
-    val pills = remember { SourceMenu.entries.associateWith { FocusRequester() } }
+    val filterPill = remember { FocusRequester() }
     var restoreKey by remember { mutableStateOf<String?>(null) }
     val sharedRows = if (shared != null) 1 else 0
     val sourceCount = shown.size + sharedRows
 
-    val moveSourceFocus: (Int) -> Unit = { direction ->
-        if (sourceCount > 0) {
-            val from = pendingSourceIndex ?: focusedSourceIndex
-            val target = (from + direction).coerceIn(0, sourceCount - 1)
-            if (target != from) {
+    val focusSource: (Int) -> Unit = { target ->
+        if (target in 0 until sourceCount) {
                 val key = if (sharedRows == 1 && target == 0) "\u0000shared" else shown[target - sharedRows].key
                 val requester = sourceFocusRequesters.getOrPut(key) { FocusRequester() }
                 val targetIsVisible = listState.layoutInfo.visibleItemsInfo.any { it.index == target }
@@ -205,7 +215,38 @@ internal fun CinemaStreamPage(
                         }
                     }
                 }
+        }
+    }
+
+    val tabs = remember(state.sourceChips, state.availableAddons) {
+        val chips = state.sourceChips.map { it.name }
+        (state.sourceChips + state.availableAddons.filter { it !in chips }
+            .map { SourceChipItem(it, SourceChipStatus.SUCCESS) }).distinctBy { it.name }
+    }
+    val tabState = rememberLazyListState()
+    val selectedTab = remember { FocusRequester() }
+    // Refresh and All come before the add-ons.
+    val selectedTabItem = state.selectedAddonFilter?.let { name -> tabs.indexOfFirst { it.name == name } + 2 } ?: 1
+    val showSelectedTab: suspend () -> Unit = {
+        val layout = tabState.layoutInfo
+        val whole = layout.visibleItemsInfo.any {
+            it.index == selectedTabItem && it.offset >= 0 && it.offset + it.size <= layout.viewportEndOffset
+        }
+        if (!whole) tabState.animateScrollToItem((selectedTabItem - 1).coerceAtLeast(0))
+    }
+    LaunchedEffect(selectedTabItem) { showSelectedTab() }
+
+    val moveSourceFocus: (Int, Boolean) -> Unit = { direction, held ->
+        val from = pendingSourceIndex ?: focusedSourceIndex
+        if (direction < 0 && from <= 0) {
+            // A held key stops at the first result; a fresh press goes on to the tabs.
+            if (!held) sourceMoveScope.launch {
+                showSelectedTab()
+                selectedTab.requestFocusAfterFrames(frames = 1)
             }
+        } else if (sourceCount > 0) {
+            val target = (from + direction).coerceIn(0, sourceCount - 1)
+            if (target != from) focusSource(target)
         }
     }
 
@@ -232,22 +273,26 @@ internal fun CinemaStreamPage(
         }
     }
 
+    val startOver = {
+        focusedSourceIndex = 0
+        pendingSourceIndex = null
+        sourceMoveScope.launch { listState.scrollToItem(0) }
+        Unit
+    }
+
     // Another add-on's list, or a cleared filter, starts at its top.
     var toTop by remember { mutableStateOf(false) }
     LaunchedEffect(shown, toTop) {
         if (!toTop || sourcesOf !== state.filteredStreams) return@LaunchedEffect
         listState.scrollToItem(0)
+        focusedSourceIndex = 0
+        pendingSourceIndex = null
         runCatching {
             if (shown.isNotEmpty()) firstRow.requestFocusAfterFrames() else allTab.requestFocusAfterFrames()
         }
         toTop = false
     }
 
-    val tabs = remember(state.sourceChips, state.availableAddons) {
-        val chips = state.sourceChips.map { it.name }
-        state.sourceChips + state.availableAddons.filter { it !in chips }
-            .map { SourceChipItem(it, SourceChipStatus.SUCCESS) }
-    }
     val counts = remember(state.allStreams) { state.allStreams.groupingBy { it.addonGroupName }.eachCount() }
     val logos = remember(state.allStreams) {
         state.allStreams.filter { !it.addonLogo.isNullOrBlank() }.associate { it.addonGroupName to it.addonLogo }
@@ -255,7 +300,7 @@ internal fun CinemaStreamPage(
     val waiting = state.isLoading || tabs.any { it.status == SourceChipStatus.LOADING }
 
     val step: (Int) -> Unit = { by ->
-        val stops = listOf<String?>(null) + state.availableAddons
+        val stops = listOf<String?>(null) + tabs.map { it.name }.filter { it in state.availableAddons }
         val from = stops.indexOf(state.selectedAddonFilter).coerceAtLeast(0)
         val to = (from + by).coerceIn(stops.indices)
         if (to != from) {
@@ -264,11 +309,13 @@ internal fun CinemaStreamPage(
         }
     }
 
+    // The menu has to stop holding focus before the pill can take it back.
     val closeMenu = {
-        menu?.let { from -> runCatching { pills.getValue(from).requestFocus() } }
         menu = null
+        sourceMoveScope.launch { filterPill.requestFocusAfterFrames(frames = 1) }
+        Unit
     }
-    BackHandler(enabled = menu != null) { closeMenu() }
+    BackHandler(enabled = menu != null) { if (menu == SourceMenu.ROOT) closeMenu() else menu = SourceMenu.ROOT }
 
     Box(
         Modifier
@@ -293,125 +340,133 @@ internal fun CinemaStreamPage(
         Column(
             Modifier
                 .padding(start = CinemaTokens.SideMargin, top = 36.dp)
-                .width(240.dp)
+                .width(PosterWidth)
                 .fillMaxHeight()
         ) {
-            TitleArt(state.title, state.logo, maxWidth = 190.dp, maxHeight = 85.dp, fontSize = 26f)
-            Spacer(Modifier.height(13.dp))
+            val poster = state.poster
+            if (poster.isNullOrBlank()) {
+                TitleArt(state.title, state.logo, maxWidth = 190.dp, maxHeight = 85.dp, fontSize = 26f)
+            } else {
+                AsyncImage(
+                    model = poster,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(PosterWidth, PosterHeight).clip(PosterShape)
+                )
+            }
+            Spacer(Modifier.height(12.dp))
             SourceTitleLines(state, resumeText)
-            Spacer(Modifier.height(23.dp))
+            Spacer(Modifier.height(8.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.15f)))
+            Spacer(Modifier.height(8.dp))
             SourceFacts(current, waiting, tabs)
         }
 
+        Text(
+            stringResource(R.string.cinema_sources_title),
+            style = SourceText.Heading,
+            color = Color.White,
+            maxLines = 1,
+            modifier = Modifier.padding(start = ContentStart, top = 38.dp)
+        )
+
+        // One row: the add-ons scroll, Filter stays at the end.
         Row(
             Modifier
-                .padding(start = 330.dp, end = CinemaTokens.SideMargin, top = 36.dp)
+                .padding(start = ContentStart - 18.dp, end = CinemaTokens.SideMargin, top = 74.dp)
                 .fillMaxWidth()
-                .height(33.dp)
-                .focusGroup(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                stringResource(R.string.cinema_sources_title),
-                style = SourceText.Heading,
-                color = Color.White,
-                maxLines = 1,
-                modifier = Modifier.weight(1f)
-            )
-            SourceMenu.entries.forEach { which ->
-                val all = stringResource(R.string.stream_filter_all)
-                val label = menuName(which)
-                val value = when (which) {
-                    SourceMenu.QUALITY -> height?.let { heightName(it) } ?: all
-                    SourceMenu.LANGUAGE -> language?.let { languageName(it) } ?: all
-                    SourceMenu.SORT -> sortName(sort)
-                }
-                val right = remember { floatArrayOf(0f) }
-                SourcePill(
-                    onClick = {
-                        menuRight = right[0]
-                        menu = which
-                    },
-                    modifier = Modifier
-                        .focusRequester(pills.getValue(which))
-                        .onGloballyPositioned { right[0] = it.boundsInRoot().right }
-                ) { ink ->
-                    Text(label, style = SourceText.Pill, color = ink, maxLines = 1)
-                    Text(
-                        value,
-                        style = SourceText.Pill,
-                        color = ink.copy(alpha = 0.6f),
-                        maxLines = 1,
-                        modifier = Modifier.padding(start = 5.dp, end = 6.dp)
-                    )
-                    Icon(
-                        CinemaIcons.Next, null, tint = ink,
-                        modifier = Modifier.size(9.dp).graphicsLayer { rotationZ = 90f }
-                    )
-                }
-            }
-        }
-
-        LazyRow(
-            modifier = Modifier
-                .padding(start = 312.dp, top = 79.dp)
-                .fillMaxWidth()
-                .focusRestorer(allTab)
-                .focusGroup(),
-            contentPadding = PaddingValues(start = 18.dp, end = CinemaTokens.SideMargin, top = 5.dp, bottom = 5.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            item(key = "\u0000refresh") {
-                SourcePill(onClick = onRefresh, inset = 10.dp) { ink ->
-                    Icon(
-                        CinemaIcons.Replay, stringResource(R.string.cinema_sources_refresh),
-                        tint = ink, modifier = Modifier.size(13.dp)
-                    )
-                }
-            }
-            item(key = "\u0000all") {
-                SourcePill(
-                    onClick = {
-                        onAddonSelected(null)
-                        toTop = true
-                    },
-                    selected = state.selectedAddonFilter == null,
-                    modifier = Modifier.focusRequester(allTab)
-                ) { ink ->
-                    Text(stringResource(R.string.stream_filter_all), style = SourceText.Pill, color = ink)
-                    if (state.allStreams.isNotEmpty()) SourceCount(state.allStreams.size.toString(), ink)
-                }
-            }
-            itemsIndexed(tabs, key = { index, tab -> "$index${tab.name}" }) { _, tab ->
-                SourcePill(
-                    onClick = {
-                        if (tab.name in state.availableAddons) {
-                            onAddonSelected(tab.name)
-                            toTop = true
+                .focusGroup()
+                // Down goes back to the result that was left, not whichever is nearest the pill.
+                .onPreviewKeyEvent { event ->
+                    val native = event.nativeKeyEvent
+                    if (native.keyCode != KeyEvent.KEYCODE_DPAD_DOWN || sourceCount == 0 || menu != null) false
+                    else {
+                        if (native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0) {
+                            focusSource(focusedSourceIndex.coerceIn(0, sourceCount - 1))
                         }
-                    },
-                    selected = state.selectedAddonFilter == tab.name
-                ) { ink ->
-                    logos[tab.name]?.let { logo ->
-                        AsyncImage(
-                            model = logo,
-                            contentDescription = null,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.padding(end = 6.dp).size(15.dp)
+                        true
+                    }
+                },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            LazyRow(
+                state = tabState,
+                modifier = Modifier
+                    .weight(1f)
+                    .fadeEnd { tabState.canScrollForward }
+                    .focusRestorer(selectedTab)
+                    .focusGroup(),
+                contentPadding = PaddingValues(start = 18.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                item(key = "\u0000refresh") {
+                    SourcePill(onClick = onRefresh, inset = 10.dp) { ink ->
+                        Icon(
+                            CinemaIcons.Replay, stringResource(R.string.cinema_sources_refresh),
+                            tint = ink, modifier = Modifier.size(13.dp)
                         )
                     }
-                    Text(tab.name, style = SourceText.Pill, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val count = counts[tab.name]
-                    when {
-                        count != null -> SourceCount(count.toString(), ink)
-                        tab.status == SourceChipStatus.LOADING ->
-                            SourceSpinner(ink, Modifier.padding(start = 7.dp).size(11.dp))
-                        tab.status == SourceChipStatus.ERROR ->
-                            SourceCount(stringResource(R.string.cinema_sources_failed), ink)
-                        else -> SourceCount(stringResource(R.string.cinema_sources_none), ink)
+                }
+                item(key = "\u0000all") {
+                    SourcePill(
+                        onClick = {
+                            onAddonSelected(null)
+                            startOver()
+                        },
+                        selected = state.selectedAddonFilter == null,
+                        modifier = Modifier
+                            .focusRequester(allTab)
+                            .then(if (state.selectedAddonFilter == null) Modifier.focusRequester(selectedTab) else Modifier)
+                    ) { ink ->
+                        Text(stringResource(R.string.stream_filter_all), style = SourceText.Pill, color = ink)
+                        if (state.allStreams.isNotEmpty()) SourceCount(state.allStreams.size.toString(), ink)
                     }
                 }
+                itemsIndexed(tabs, key = { _, tab -> "tab:${tab.name}" }) { _, tab ->
+                    SourcePill(
+                        onClick = {
+                            if (tab.name in state.availableAddons) {
+                                onAddonSelected(tab.name)
+                                startOver()
+                            }
+                        },
+                        selected = state.selectedAddonFilter == tab.name,
+                        modifier = if (state.selectedAddonFilter == tab.name) Modifier.focusRequester(selectedTab) else Modifier
+                    ) { ink ->
+                        logos[tab.name]?.let { logo ->
+                            AsyncImage(
+                                model = logo,
+                                contentDescription = null,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.padding(end = 6.dp).size(15.dp)
+                            )
+                        }
+                        Text(tab.name, style = SourceText.Pill, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val count = counts[tab.name]
+                        when {
+                            count != null -> SourceCount(count.toString(), ink)
+                            tab.status == SourceChipStatus.LOADING ->
+                                SourceSpinner(ink, Modifier.padding(start = 7.dp).size(11.dp))
+                            tab.status == SourceChipStatus.ERROR ->
+                                SourceCount(stringResource(R.string.cinema_sources_failed), ink)
+                            else -> SourceCount(stringResource(R.string.cinema_sources_none), ink)
+                        }
+                    }
+                }
+            }
+            SourcePill(
+                onClick = {
+                    menuRight = filterRight[0]
+                    menuFrom = SourceMenu.QUALITY
+                    menu = SourceMenu.ROOT
+                },
+                selected = narrowed,
+                modifier = Modifier
+                    .focusRequester(filterPill)
+                    .onGloballyPositioned { filterRight[0] = it.boundsInRoot().right }
+            ) { ink ->
+                Icon(CinemaIcons.Filter, null, tint = ink, modifier = Modifier.padding(end = 6.dp).size(13.dp))
+                Text(stringResource(R.string.cinema_sources_filter), style = SourceText.Pill, color = ink, maxLines = 1)
             }
         }
 
@@ -430,7 +485,7 @@ internal fun CinemaStreamPage(
             LazyColumn(
                 state = listState,
                 modifier = Modifier
-                    .padding(start = 310.dp, top = SourceListTop)
+                    .padding(start = ContentStart - 20.dp, top = SourceListTop)
                     .fillMaxSize()
                     .focusGroup(),
                 contentPadding = PaddingValues(start = 20.dp, end = CinemaTokens.SideMargin, top = 9.dp, bottom = 27.dp),
@@ -500,15 +555,27 @@ internal fun CinemaStreamPage(
             }
         }
 
-        SourceMenuPanel(menu, menuRight) { which ->
+        SourceMenuPanel(menu, menuRight, menuFrom) { which ->
             val all = stringResource(R.string.stream_filter_all)
             when (which) {
+                SourceMenu.ROOT -> listOf(SourceMenu.QUALITY, SourceMenu.LANGUAGE, SourceMenu.SORT).map { page ->
+                    val value = when (page) {
+                        SourceMenu.QUALITY -> height?.let { heightName(it) } ?: all
+                        SourceMenu.LANGUAGE -> language?.let { languageName(it) } ?: all
+                        else -> sortName(sort)
+                    }
+                    CinemaMenuRow.Open(page.name, menuName(page), value) {
+                        menuFrom = page
+                        menu = page
+                    }
+                }
                 SourceMenu.QUALITY -> {
                     val options = remember(sources) { sources.map { it.height }.distinct().sortedDescending() }
-                    listOf(CinemaMenuRow.Choice("all", all, height == null) { height = null; closeMenu() }) +
+                    listOf(CinemaMenuRow.Choice("all", all, height == null) { height = null; startOver(); closeMenu() }) +
                         options.map { option ->
                             CinemaMenuRow.Choice("$option", heightName(option), height == option) {
                                 height = option
+                                startOver()
                                 closeMenu()
                             }
                         }
@@ -518,10 +585,11 @@ internal fun CinemaStreamPage(
                         sources.flatMap { it.languages }.groupingBy { it }.eachCount().entries
                             .sortedByDescending { it.value }.map { it.key }
                     }
-                    listOf(CinemaMenuRow.Choice("all", all, language == null) { language = null; closeMenu() }) +
+                    listOf(CinemaMenuRow.Choice("all", all, language == null) { language = null; startOver(); closeMenu() }) +
                         options.map { option ->
                             CinemaMenuRow.Choice(option, languageName(option), language == option) {
                                 language = option
+                                startOver()
                                 closeMenu()
                             }
                         }
@@ -529,6 +597,7 @@ internal fun CinemaStreamPage(
                 SourceMenu.SORT -> CinemaSourceSort.entries.map { option ->
                     CinemaMenuRow.Choice(option.name, sortName(option), sort == option) {
                         sort = option
+                        startOver()
                         closeMenu()
                     }
                 }
@@ -541,6 +610,7 @@ internal fun CinemaStreamPage(
 private fun SourceMenuPanel(
     menu: SourceMenu?,
     right: Float,
+    from: SourceMenu,
     rows: @Composable (SourceMenu) -> List<CinemaMenuRow>
 ) {
     var last by remember { mutableStateOf<SourceMenu?>(null) }
@@ -555,11 +625,12 @@ private fun SourceMenuPanel(
     val width = with(LocalDensity.current) { 226.dp.toPx() }
     CinemaPlayerMenu(
         title = menuName(which),
+        startKey = if (which == SourceMenu.ROOT) from.name else null,
         page = which,
         rows = rows(which),
         open = menu != null,
         modifier = Modifier
-            .padding(top = 75.dp)
+            .padding(top = 118.dp)
             .offset { IntOffset((right - width).roundToInt(), 0) }
             .graphicsLayer {
                 alpha = open.value
@@ -574,6 +645,7 @@ private fun SourceMenuPanel(
 @Composable
 private fun menuName(menu: SourceMenu): String = stringResource(
     when (menu) {
+        SourceMenu.ROOT -> R.string.cinema_sources_filter
         SourceMenu.QUALITY -> R.string.cinema_sources_quality
         SourceMenu.LANGUAGE -> R.string.cinema_player_language
         SourceMenu.SORT -> R.string.cinema_sources_sort
@@ -589,3 +661,19 @@ private fun sortName(sort: CinemaSourceSort): String = stringResource(
         CinemaSourceSort.SMALLEST -> R.string.cinema_sources_smallest
     }
 )
+
+/** Fades the last 36 dp while there is more to scroll to. */
+private fun Modifier.fadeEnd(more: () -> Boolean): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        if (more()) {
+            val from = size.width - 36.dp.toPx()
+            drawRect(
+                Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = from, endX = size.width),
+                topLeft = Offset(from, 0f),
+                size = Size(size.width - from, size.height),
+                blendMode = BlendMode.DstIn
+            )
+        }
+    }

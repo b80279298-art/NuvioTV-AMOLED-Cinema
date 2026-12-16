@@ -505,6 +505,7 @@ internal fun MetaDetailsScreen(
     }
     var framed by rememberSaveable { mutableStateOf(opensFramed) }
     var rowsUp by remember { mutableStateOf(false) }
+    var scrollTopToken by remember { mutableIntStateOf(0) }
     val paging = remember { Animatable(0f) }
     val pagingScope = rememberCoroutineScope()
     val cinemaMotion = if (cinema) rememberCinemaPageMotion(framed, rowsUp, paging) else null
@@ -512,8 +513,16 @@ internal fun MetaDetailsScreen(
         repeat(3) { withFrameNanos { } }
         CinemaShelf.paging = false
     }
-    LaunchedEffect(uiState.isTrailerPlaying, uiState.isBackgroundTrailerPlaying) {
-        if (uiState.isTrailerPlaying || uiState.isBackgroundTrailerPlaying) framed = false
+    LaunchedEffect(cinema) { viewModel.cardTrailer = cinema }
+    // Only a full-screen trailer widens the card; a background one plays inside it.
+    var openedByUp by remember { mutableStateOf(false) }
+    LaunchedEffect(uiState.isTrailerPlaying) {
+        if (uiState.isTrailerPlaying) {
+            framed = false
+        } else if (openedByUp) {
+            openedByUp = false
+            framed = true
+        }
     }
     LaunchedEffect(rowsUp) {
         if (rowsUp) framed = false
@@ -560,6 +569,9 @@ internal fun MetaDetailsScreen(
         } else if (uiState.isSharedTrailerOverlayVisible) {
             restoreSharedTrailerFocusToken += 1
             viewModel.onEvent(MetaDetailsEvent.OnDismissSharedTrailer)
+        } else if (cinema && rowsUp && !uiState.isTrailerPlaying) {
+            // Scrolled into the rows: first return to the top, and only then close.
+            scrollTopToken += 1
         } else if (opensFramed && !framed) {
             // Reverse the widening before popping the route. Background playback would
             // immediately widen the page again, so stop it and cancel pending autoplay.
@@ -735,7 +747,13 @@ internal fun MetaDetailsScreen(
                             if (down) pageTo(1)
                             return@onPreviewKeyEvent true
                         }
-                        KeyEvent.KEYCODE_DPAD_UP -> return@onPreviewKeyEvent true
+                        KeyEvent.KEYCODE_DPAD_UP -> {
+                            if (down && uiState.isBackgroundTrailerPlaying) {
+                                openedByUp = true
+                                viewModel.onEvent(MetaDetailsEvent.OnTrailerButtonClick)
+                            }
+                            return@onPreviewKeyEvent true
+                        }
                         KeyEvent.KEYCODE_DPAD_DOWN -> {
                             if (down) framed = false
                             return@onPreviewKeyEvent true
@@ -827,9 +845,12 @@ internal fun MetaDetailsScreen(
                         )
                     }
                     if (!(uiState.isTrailerPlaying && loadingTrailerRendering)) {
-                        MetaDetailsSkeleton(
-                            backdropAware = !heroBackdropUrl.isNullOrBlank() || loadingTrailerUrl != null
-                        )
+                        val cardInfo = com.nuvio.tv.ui.navigation.LocalCardInfo.current
+                        Box(Modifier.graphicsLayer { alpha = cardInfo?.value ?: 1f }) {
+                            MetaDetailsSkeleton(
+                                backdropAware = !heroBackdropUrl.isNullOrBlank() || loadingTrailerUrl != null
+                            )
+                        }
                     }
                 }
             }
@@ -1000,6 +1021,8 @@ internal fun MetaDetailsScreen(
                     cinemaMotion = cinemaMotion,
                     neighbours = neighbours,
                     onRowsUp = { rowsUp = it },
+                    scrollTopToken = scrollTopToken,
+                    onScrolledTop = { restorePlayFocusAfterTrailerBackToken += 1 },
                     heroBackdropUrl = heroBackdropUrl,
                     meta = meta,
                     detailReturnEpisodeFocusRequest = DetailReturnEpisodeFocusRequest(
@@ -1359,6 +1382,8 @@ private fun MetaDetailsContent(
     cinemaMotion: CinemaPageMotion? = null,
     neighbours: CinemaNeighbours? = null,
     onRowsUp: (Boolean) -> Unit = {},
+    scrollTopToken: Int = 0,
+    onScrolledTop: () -> Unit = {},
     heroBackdropUrl: String? = null,
     meta: Meta,
     detailReturnEpisodeFocusRequest: DetailReturnEpisodeFocusRequest? = null,
@@ -2076,14 +2101,30 @@ private fun MetaDetailsContent(
 
     if (cinema) {
         LaunchedEffect(Unit) { snapshotFlow { isScrolledPastHero }.collect { onRowsUp(it) } }
+        LaunchedEffect(scrollTopToken) {
+            if (scrollTopToken > 0) {
+                listState.animateScrollToItem(0)
+                onScrolledTop()
+            }
+        }
         LaunchedEffect(cinemaMotion?.framed) {
             if (cinemaMotion?.framed == true && isScrolledPastHero) listState.scrollToItem(0)
         }
     }
 
+    // The row peeking under a card waits for its pictures and stays out of a slide, so nothing flashes.
+    var rowsReady by remember { mutableStateOf(cinemaMotion == null) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(700)
+        rowsReady = true
+    }
+    val sliding by remember(cinemaMotion) { derivedStateOf { (cinemaMotion?.paging?.value ?: 0f) != 0f } }
+    val peekHidden = cinemaMotion?.framed == true && (sliding || !rowsReady)
     val belowHeroAlpha = animateFloatAsState(
-        targetValue = if (isTrailerPlaying) 0f else 1f,
-        animationSpec = tween(NuvioMotion.tokens.durations.overlay),
+        targetValue = if (isTrailerPlaying || peekHidden) 0f else 1f,
+        // From nothing on the first frame, gone at once for a slide, and back softly.
+        animationSpec = if (peekHidden) androidx.compose.animation.core.snap()
+        else tween(NuvioMotion.tokens.durations.overlay),
         label = "belowHeroFade"
     )
 
@@ -2627,10 +2668,15 @@ private fun MetaDetailsContent(
             com.nuvio.tv.ui.components.LocalButtonBackdrop provides buttonBackdrop,
             LocalCinemaPage provides cinemaMotion
         ) {
+        val cardInfo = com.nuvio.tv.ui.navigation.LocalCardInfo.current
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .recompositionHighlighter()
+                .graphicsLayer {
+                    alpha = cardInfo?.value ?: 1f
+                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
+                }
                 .fadeBelowHero(listState, belowHeroAlpha)
                 .onPreviewKeyEvent { event ->
                     val native = event.nativeKeyEvent
@@ -3744,7 +3790,9 @@ private fun BackdropLayer(
     // Keyed on "any trailer playing" rather than the individual modes: switching between the
     // background and full-screen trailer keeps the same player running, so no new first frame
     // arrives and resetting here would leave the gradient and backdrop stuck on screen.
-    val isAnyTrailerPlaying = isTrailerPlaying || isBackgroundTrailerPlaying
+    // As the card starts to close its artwork is back in the same frame, so it never shrinks empty.
+    val leaving = com.nuvio.tv.ui.navigation.LocalCardLeaving.current
+    val isAnyTrailerPlaying = (isTrailerPlaying || isBackgroundTrailerPlaying) && !leaving
     val backgroundTrailerController = LocalBackgroundTrailerController.current
     var isTrailerRendered by remember(isAnyTrailerPlaying, trailerUrl) {
         mutableStateOf(isAnyTrailerPlaying && backgroundTrailerController?.isRendering(trailerUrl) == true)
@@ -3776,19 +3824,24 @@ private fun BackdropLayer(
         animationSpec = tween(durationMillis = if (isScrolledPastHero) 300 else 800),
         label = "gradientFade"
     )
+    val cardInfo = com.nuvio.tv.ui.navigation.LocalCardInfo.current
+    val artworkReady = com.nuvio.tv.ui.navigation.LocalArtworkReady.current
     // In Cinema the artwork is a card until the page widens, and is not drawn once the rows cover it.
     val artworkModifier = if (motion == null) Modifier else {
         Modifier.cinemaFrame(motion).graphicsLayer { alpha = if (motion.low.value >= 1f) 0f else 1f }
     }
+    val pictureModifier = if (motion == null) artworkModifier else artworkModifier.cinemaParallax(motion)
     val configuration = LocalConfiguration.current
     val rtl = isRtlLayout()
     val scrim = remember(motion != null, rtl) { if (motion != null) cinemaScrim(rtl) else null }
     Box(
         modifier = backdropModifier.fillMaxSize().drawBehind {
-            if (motion != null && !isTrailerShown && motion.wide.value < 1f) drawRect(CinemaTokens.Page)
+            if (motion != null && motion.wide.value < 1f) {
+                if (isTrailerShown) drawAroundCinemaCard(motion.wide.value) else drawRect(CinemaTokens.Page)
+            }
         }
     ) {
-        if (motion != null && !isTrailerShown) {
+        if (motion != null) {
             CinemaNeighbourCards(
                 neighbours,
                 motion,
@@ -3802,8 +3855,8 @@ private fun BackdropLayer(
             AsyncImage(
                 model = heroBackdropRequest,
                 contentDescription = null,
-                modifier = artworkModifier.fillMaxSize(),
-                alpha = backdropAlphaState.value,
+                modifier = pictureModifier.fillMaxSize(),
+                alpha = if (leaving) 1f else backdropAlphaState.value,
                 contentScale = ContentScale.Crop,
                 alignment = Alignment.TopEnd
             )
@@ -3811,9 +3864,13 @@ private fun BackdropLayer(
         AsyncImage(
             model = backdropRequest,
             contentDescription = null,
-            modifier = artworkModifier.fillMaxSize(),
-            alpha = backdropAlphaState.value,
-            onSuccess = { showHeroBackdropUnderlay = false },
+            modifier = pictureModifier.fillMaxSize(),
+            alpha = if (leaving) 1f else backdropAlphaState.value,
+            onSuccess = {
+                showHeroBackdropUnderlay = false
+                artworkReady?.invoke()
+            },
+            onError = { artworkReady?.invoke() },
             contentScale = ContentScale.Crop,
             alignment = Alignment.TopEnd
         )
@@ -3868,7 +3925,11 @@ private fun BackdropLayer(
             )
         }
         if (motion != null && scrim != null) {
-            Box(artworkModifier.fillMaxSize().drawBehind { drawStretched(scrim, gradientAlphaState.value) })
+            Box(artworkModifier.fillMaxSize().drawBehind {
+                drawStretched(scrim, gradientAlphaState.value * (cardInfo?.value ?: 1f))
+                drawCinemaCardEdge(motion.wide.value)
+            })
+            if (motion.framed && isBackgroundTrailerVisible && isTrailerRendered && !leaving) CinemaPressUpHint()
             val rowsShown by remember(motion) { derivedStateOf { motion.low.value > 0f } }
             if (rowsShown || isScrolledPastHero) {
                 val context = LocalContext.current

@@ -1988,6 +1988,7 @@
     <string name="stream_player_picker_title">What player should be used?</string>
     <string name="stream_player_internal">Internal</string>
     <string name="stream_player_external">External</string>
+    <string name="cinema_sources_filter">Filter</string>
     <string name="stream_filter_all">All</string>
     <string name="stream_episode_label">S%1$d E%2$d</string>
 
@@ -3792,4 +3793,5 @@
     <string name="player_tray_cast">Cast</string>
     <string name="player_tray_no_cast">Cast details are unavailable for this title.</string>
     <string name="player_tray_empty">No other titles to resume.</string>
+    <string name="cinema_press_up_hint">Press Up for Playback Controls</string>
 </resources>

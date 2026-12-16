@@ -55,13 +55,23 @@ internal fun List<CinemaSource>.pick(height: Int?, language: String?, sort: Cine
         (height == null || it.height == height) &&
             (language == null || language in it.languages)
     }
-    return when (sort) {
+    val sorted = when (sort) {
         CinemaSourceSort.RECOMMENDED -> kept
         CinemaSourceSort.QUALITY -> kept.sortedByDescending { it.height }
         CinemaSourceSort.LARGEST -> kept.sortedByDescending { it.sizeBytes ?: -1L }
         CinemaSourceSort.SMALLEST -> kept.sortedBy { it.sizeBytes ?: Long.MAX_VALUE }
     }
+    // An add-on's donation or chat invite is not a source, so it goes under all of them.
+    val (asks, sources) = sorted.partition { it.isSupportAsk }
+    return if (asks.isEmpty()) sorted else sources + asks
 }
+
+private val SupportAsk =
+    Regex("""donat|support (the|this|our) (project|add-?on|development)|support us|buy me a coffee|ko-?fi|patreon|join (the|our) (discord|telegram)""", RegexOption.IGNORE_CASE)
+
+private val CinemaSource.isSupportAsk: Boolean
+    get() = sizeBytes == null && fileName.isEmpty() &&
+        listOfNotNull(stream.name, stream.title, stream.description).any { SupportAsk.containsMatchIn(it) }
 
 private fun CinemaSource.withKey(key: String) = CinemaSource(
     key, stream, height, release, codec, picture, sound, languages, sizeBytes, seeders, name, fileName

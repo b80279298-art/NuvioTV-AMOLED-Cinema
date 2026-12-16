@@ -37807,3 +37807,8 @@ HSPLcom/nuvio/tv/ui/components/ContentCard**;->**(**)**
 HSPLcom/nuvio/tv/ui/components/ContinueWatchingSection**;->**(**)**
 HPLcom/nuvio/tv/ui/screens/detail/HeroSection**;->**(**)**
 HPLcom/nuvio/tv/ui/screens/detail/EpisodesSection**;->**(**)**
+# Title card: the first open after launch must not be interpreted.
+HSPLcom/nuvio/tv/ui/screens/detail/**->**(**)**
+Lcom/nuvio/tv/ui/screens/detail/**;
+HSPLcom/nuvio/tv/ui/navigation/**->**(**)**
+Lcom/nuvio/tv/ui/navigation/**;
