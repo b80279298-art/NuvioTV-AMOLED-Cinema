@@ -292,7 +292,8 @@ internal fun CinemaPosterMenu(
     onDismiss: () -> Unit,
     onDetails: () -> Unit,
     onToggleLibrary: () -> Unit,
-    onToggleWatched: () -> Unit
+    onToggleWatched: () -> Unit,
+    onDownload: (() -> Unit)? = null
 ) {
     val play = stringResource(R.string.hero_play)
     val details = stringResource(R.string.cw_action_go_to_details)
@@ -309,6 +310,7 @@ internal fun CinemaPosterMenu(
         onDismiss = onDismiss,
         items = buildList {
             if (onPlay != null) add(CinemaMenuItem(play, CinemaMenuIcons.Play, onClick = onPlay))
+            if (onDownload != null) add(CinemaMenuItem("Download", CinemaMenuIcons.Add, onClick = onDownload))
             add(CinemaMenuItem(details, CinemaMenuIcons.Details, onClick = onDetails))
             add(
                 CinemaMenuItem(

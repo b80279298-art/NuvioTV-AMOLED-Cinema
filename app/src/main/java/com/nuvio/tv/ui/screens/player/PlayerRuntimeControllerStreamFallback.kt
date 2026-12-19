@@ -9,6 +9,10 @@ import com.nuvio.tv.core.usenet.UsenetSidecar
 import com.nuvio.tv.domain.model.Stream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -25,6 +29,12 @@ internal fun PlayerRuntimeController.beginStreamFallbackSession(stream: Stream, 
             isUnplayable = { unplayable.contains(it) },
             messages = com.nuvio.tv.core.player.streamFallbackMessages(context)
         )
+    } else if (!stream.isExternal() && !stream.isYouTube() && !stream.getStreamUrl().isNullOrBlank()) {
+        // A plain source that fails moves to another source of the same quality, no setting needed.
+        StreamFallbackSession(
+            stream, streams, isEnabled = { true },
+            messages = com.nuvio.tv.core.player.streamFallbackMessages(context)
+        ).also { it.resolved(stream) }
     } else null
     streamFallbackResumePosition = null
 }
@@ -40,7 +50,7 @@ internal fun PlayerRuntimeController.cancelStreamFallback(showError: Boolean = f
 }
 
 internal suspend fun PlayerRuntimeController.resolveFallbackCandidate(stream: Stream, season: Int?, episode: Int?): Stream {
-    require(stream.isUsenet()) { "Fallback only supports Usenet sources" }
+    if (!stream.isUsenet()) return stream // plain sources are already playable
     return UsenetSidecar.get(context).resolve(stream, season, episode, profileId)
 }
 
@@ -135,4 +145,24 @@ internal fun PlayerRuntimeController.tryNextStream(detailedError: String): Boole
         }
     }
     return true
+}
+
+/**
+ * A plain source that sits in buffering too long (25 s before the first frame, 15 s once playing)
+ * is given up for the next source of the same quality. Usenet keeps its own, longer allowance.
+ */
+internal fun PlayerRuntimeController.startSourceStallWatch() {
+    if (sourceStallJob?.isActive == true) return
+    sourceStallJob = scope.launch {
+        _uiState.map { it.isBuffering && !userPausedManually }
+            .distinctUntilChanged()
+            .collectLatest { stalled ->
+                if (!stalled) return@collectLatest
+                delay(if (hasRenderedFirstFrame) 15_000L else 25_000L)
+                val session = streamFallbackSession ?: return@collectLatest
+                if (session.plainSource && session.canFallbackFrom(currentStreamUrl)) {
+                    tryNextStream("Source stalled")
+                }
+            }
+    }
 }

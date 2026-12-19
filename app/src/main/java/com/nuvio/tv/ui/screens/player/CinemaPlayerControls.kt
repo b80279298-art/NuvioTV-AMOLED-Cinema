@@ -342,7 +342,7 @@ private fun RoundButtons(
     }
 }
 
-private fun PlayerUiState.hasSubtitleChoice() =
+internal fun PlayerUiState.hasSubtitleChoice() =
     subtitleTracks.isNotEmpty() || serverSubtitleTracks.isNotEmpty() || addonSubtitles.isNotEmpty() || isLoadingAddonSubtitles
 
 /** Everything that has no button of its own. */
@@ -587,7 +587,7 @@ private fun Timeline(
     )
     val timesAlpha = animateFloatAsState(if (dimmed) 0.5f else 1f, tween(150), label = "playerTimes")
     Column(Modifier.fillMaxWidth()) {
-        if (scrubbing && durationMs > 0L) CinemaScrubPreview(viewModel, positionMs, progress)
+        if (durationMs > 0L && (scrubbing || !dimmed)) CinemaScrubPreview(viewModel, positionMs, progress, visible = scrubbing)
         Box(
             modifier
                 .fillMaxWidth()

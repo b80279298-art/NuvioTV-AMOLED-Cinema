@@ -204,9 +204,11 @@ internal fun SourceRow(
     onClick: () -> Unit,
     onSide: (Int) -> Unit,
     onVertical: (Int, Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onLongPress: (() -> Unit)? = null
 ) {
     var focused by remember { mutableStateOf(false) }
+    var held by remember { mutableStateOf(false) }
     val fill = animateColorAsState(if (focused) CinemaTokens.RowFocused else RowFill, tween(140), label = "sourceFill")
     val ink = if (focused) CinemaTokens.TextOnLight else Color.White
     LightweightBoxCard(
@@ -232,6 +234,19 @@ internal fun SourceRow(
                     KeyEvent.KEYCODE_DPAD_UP -> -1
                     KeyEvent.KEYCODE_DPAD_DOWN -> 1
                     else -> null
+                }
+                val select = native.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || native.keyCode == KeyEvent.KEYCODE_ENTER ||
+                    native.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
+                if (onLongPress != null && select) {
+                    // Hold OK opens the download menu; a short press still plays.
+                    if (native.action == KeyEvent.ACTION_DOWN) {
+                        if (native.repeatCount == 0) held = false
+                        else if (native.repeatCount == 1 && !held) { held = true; onLongPress() }
+                    } else if (native.action == KeyEvent.ACTION_UP) {
+                        if (!held) onClick()
+                        held = false
+                    }
+                    return@onPreviewKeyEvent true
                 }
                 if (native.action != KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
                 when {

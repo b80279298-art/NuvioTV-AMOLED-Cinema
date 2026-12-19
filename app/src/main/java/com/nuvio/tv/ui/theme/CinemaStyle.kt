@@ -94,7 +94,7 @@ object CinemaTokens {
     private val sidebarCurve = CubicBezierEasing(0.24f, 0.02f, 0.22f, 1f)
     val sidebarIn = tween<Float>(180, easing = sidebarCurve)
     val sidebarOut = tween<Float>(250, easing = sidebarCurve)
-    val profileClose = travel(50f, 155f)
+    val profileClose: androidx.compose.animation.core.FiniteAnimationSpec<Float> = menuClose
     val stage = travel(30f, 150f)
     val cardOpen = travel(30f, 150f, 0.002f)
     val cardClose = travel(21f, 150f, 0.002f)

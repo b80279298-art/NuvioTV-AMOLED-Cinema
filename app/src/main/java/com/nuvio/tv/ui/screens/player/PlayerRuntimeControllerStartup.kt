@@ -21,6 +21,7 @@ internal fun PlayerRuntimeController.startInitialPlaybackIfNeeded() {
             ?: com.nuvio.tv.core.player.StreamFallbackHandoff.take(key, profileId, currentStreamUrl)
     }
 
+    startSourceStallWatch()
     val bg = navigationArgs.bingeGroup
     val cid = contentId
     if (cid != null && bg != null) {

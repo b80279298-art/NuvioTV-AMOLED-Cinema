@@ -176,7 +176,7 @@ private fun PlaybackNavHost(
 
     val cinema = com.nuvio.tv.ui.theme.LocalCinemaStyle.current
     val libraryPages = remember {
-        setOf(Screen.Library.route, Screen.Calendar.route, Screen.Discover.route)
+        setOf(Screen.Library.route, Screen.Calendar.route, Screen.Discover.route, Screen.Downloads.route)
     }
     fun sidebarSwap(from: String, to: String): Boolean {
         fun root(route: String) = route in libraryPages || route == Screen.Home.route || route == Screen.LiveTv.route ||
@@ -1510,6 +1510,16 @@ private fun PlaybackNavHost(
                             cloudSessionToken = info.sessionToken
                         )
                     )
+                }
+            )
+        }
+
+        rootComposable(Screen.Downloads.route) {
+            com.nuvio.tv.ui.screens.downloads.DownloadsScreen(
+                onPlay = { item ->
+                    item.fileUri?.let { uri ->
+                        navController.navigate(Screen.Player.createRoute(streamUrl = uri, title = item.title, filename = item.fileName))
+                    }
                 }
             )
         }

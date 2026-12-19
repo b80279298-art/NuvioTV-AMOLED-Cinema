@@ -1,8 +1,8 @@
 package com.nuvio.tv
 
 import com.nuvio.tv.ui.theme.CinemaGlyphs
-import com.nuvio.tv.ui.screens.home.cinema.LocalCinemaPlace
 import com.nuvio.tv.ui.screens.home.cinema.CinemaPlace
+import com.nuvio.tv.ui.screens.home.cinema.LocalCinemaPlace
 import androidx.compose.runtime.rememberUpdatedState
 import com.nuvio.tv.ui.screens.home.cinema.LocalCinemaProfile
 import com.nuvio.tv.ui.screens.home.cinema.CinemaProfile
@@ -1088,6 +1088,7 @@ open class MainActivity : ComponentActivity() {
                             add(Screen.Search.route)
                             add(Screen.LiveTv.route)
                             add(Screen.Library.route)
+                            add(Screen.Downloads.route)
                             if (!hideCalendar) {
                                 add(Screen.Calendar.route)
                             }
@@ -1154,6 +1155,13 @@ open class MainActivity : ComponentActivity() {
                                     route = Screen.Library.route,
                                     label = strNavLibrary,
                                     iconRes = R.raw.sidebar_library
+                                )
+                            )
+                            add(
+                                DrawerItem(
+                                    route = Screen.Downloads.route,
+                                    label = "Downloads",
+                                    icon = com.nuvio.tv.ui.theme.CinemaIcons.SideDownloads
                                 )
                             )
                             if (!hideCalendar) {

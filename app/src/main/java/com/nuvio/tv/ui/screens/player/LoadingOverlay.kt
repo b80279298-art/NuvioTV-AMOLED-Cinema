@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
@@ -60,6 +61,8 @@ fun LoadingOverlay(
     title: String? = null,
     message: String? = null,
     progress: Float? = null,
+    /** The source being selected or tried, shown under the message. */
+    source: String? = null,
     modifier: Modifier = Modifier
 ) {
     var logoLoadFailed by remember(logoUrl) { mutableStateOf(false) }
@@ -140,7 +143,8 @@ fun LoadingOverlay(
                 contentAlignment = Alignment.Center
             ) {
                 Column(
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.offset(y = (-120).dp)
                 ) {
                     if (showLogo) {
                         val isLogoFillActive = progress != null
@@ -216,21 +220,18 @@ fun LoadingOverlay(
                                 }
                         )
                     } else {
-                        Box(
-                            modifier = Modifier.size(180.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            LoadingIndicator()
-                        }
+                        Spacer(modifier = Modifier.size(180.dp))
                     }
 
                 }
+                LaunchSpinner(modifier = Modifier.align(Alignment.Center))
 
                 // The horizontal progress bar is suppressed when the show logo
                 // is acting as the fill indicator. The text message stays visible.
                 val showHorizontalBar = progress != null && !showLogo
-                if (!message.isNullOrBlank() || showHorizontalBar) {
-                    val messageOffset = if (showLogo || !title.isNullOrBlank()) 120.dp else 86.dp
+                val showSpinner = true
+                if (!message.isNullOrBlank() || showHorizontalBar || !source.isNullOrBlank() || showSpinner) {
+                    val messageOffset = 80.dp
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
@@ -262,6 +263,16 @@ fun LoadingOverlay(
                                 }
                             }
                         }
+                        if (!source.isNullOrBlank()) {
+                            Text(
+                                text = source,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color.White.copy(alpha = 0.55f),
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                         if (showHorizontalBar) {
                             Spacer(modifier = Modifier.height(10.dp))
                             val animatedProgress by animateFloatAsState(
@@ -291,6 +302,40 @@ fun LoadingOverlay(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** The app-launch spinner: eight white spokes that fade, turning in 15 degree steps, 24 times a second. */
+@Composable
+private fun LaunchSpinner(modifier: Modifier = Modifier) {
+    val screenHeight = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+    val side = (screenHeight * 64f / 1080f).coerceAtLeast(44f).dp
+    val turn = rememberInfiniteTransition(label = "launchSpinner").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 1000, easing = LinearEasing)),
+        label = "launchSpinnerTurn"
+    )
+    androidx.compose.foundation.Canvas(modifier = modifier.size(side)) {
+        val radius = size.width / 2f
+        val stroke = radius * 0.24f
+        val step = kotlin.math.floor(turn.value * 24f) * 15f
+        rotate(step, pivot = center) {
+            repeat(8) { index ->
+                val light = (index + 1) / 8f
+                val alpha = (38 + 217 * light * light) / 255f
+                val angle = Math.toRadians((index * 45.0) - 90.0)
+                val dx = kotlin.math.cos(angle).toFloat()
+                val dy = kotlin.math.sin(angle).toFloat()
+                drawLine(
+                    color = Color.White.copy(alpha = alpha),
+                    start = androidx.compose.ui.geometry.Offset(center.x + dx * radius * 0.5f, center.y + dy * radius * 0.5f),
+                    end = androidx.compose.ui.geometry.Offset(center.x + dx * radius * 0.88f, center.y + dy * radius * 0.88f),
+                    strokeWidth = stroke,
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round
+                )
             }
         }
     }

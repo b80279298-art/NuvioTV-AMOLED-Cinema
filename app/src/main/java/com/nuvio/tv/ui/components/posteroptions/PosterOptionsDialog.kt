@@ -61,7 +61,8 @@ fun PosterOptionsDialog(
     onDetails: () -> Unit,
     onToggleLibrary: () -> Unit,
     onToggleWatched: () -> Unit,
-    onPlay: (() -> Unit)? = null
+    onPlay: (() -> Unit)? = null,
+    onDownload: (() -> Unit)? = null
 ) {
     if (com.nuvio.tv.ui.theme.LocalCinemaStyle.current) {
         com.nuvio.tv.ui.components.CinemaPosterMenu(
@@ -75,7 +76,8 @@ fun PosterOptionsDialog(
             onDismiss = onDismiss,
             onDetails = onDetails,
             onToggleLibrary = onToggleLibrary,
-            onToggleWatched = onToggleWatched
+            onToggleWatched = onToggleWatched,
+            onDownload = onDownload
         )
         return
     }
@@ -285,6 +287,12 @@ fun PosterOptionsHost(
                     controller.toggleMovieWatched()
                 }
                 controller.dismiss()
+            },
+            onDownload = if (isSeries) null else {
+                {
+                    controller.downloadTarget()
+                    controller.dismiss()
+                }
             }
         )
     }

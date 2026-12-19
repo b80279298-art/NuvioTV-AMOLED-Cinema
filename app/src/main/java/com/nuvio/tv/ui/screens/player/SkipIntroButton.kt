@@ -96,6 +96,9 @@ fun SkipIntroButton(
     val activeFocusRequester = focusRequester ?: internalFocusRequester
     var isFocused by remember { mutableStateOf(false) }
     val progress = remember { Animatable(1f) }
+    val focusLift = androidx.compose.animation.core.animateFloatAsState(
+        if (cinema && isFocused) 1.12f else 1f, CinemaTokens.buttonFocus(isFocused), label = "skipIntroLift"
+    )
 
     // Reset auto-hide and progress when interval category changes (opening/ending/recap),
     // but not when the same category switches provider (e.g. op[aniskip] -> intro[chapters]).
@@ -172,6 +175,8 @@ fun SkipIntroButton(
             modifier = Modifier
                 .graphicsLayer {
                     alpha = contentAlpha
+                    scaleX = focusLift.value
+                    scaleY = focusLift.value
                     compositingStrategy = CompositingStrategy.ModulateAlpha
                 }
                 .focusRequester(activeFocusRequester)
@@ -219,7 +224,7 @@ fun SkipIntroButton(
                 containerColor = if (cinema) Color(0xD1202121) else NuvioPrimitives.neutral875.copy(alpha = 0.85f),
                 focusedContainerColor = if (cinema) CinemaTokens.GlassFocused else NuvioTheme.colors.Secondary
             ),
-            scale = if (cinema) CardDefaults.scale(focusedScale = 1.04f) else CardDefaults.scale(),
+            scale = if (cinema) CardDefaults.scale(focusedScale = 1f) else CardDefaults.scale(),
             shape = CardDefaults.shape(shape = RoundedCornerShape(if (cinema) 16.5.dp else NuvioTheme.radii.md))
         ) {
             androidx.compose.foundation.layout.Column(
@@ -237,7 +242,7 @@ fun SkipIntroButton(
                     )
                     Text(
                         text = getSkipLabel(lastType, targetsPostCredits),
-                        color = if (isFocused) NuvioTheme.colors.OnSecondary else Color.White,
+                        color = if (isFocused) (if (cinema) CinemaTokens.TextOnLight else NuvioTheme.colors.OnSecondary) else Color.White,
                         fontSize = if (cinema) 13.sp else 14.sp,
                         fontWeight = if (cinema) FontWeight.SemiBold else null,
                         modifier = if (cinema) {

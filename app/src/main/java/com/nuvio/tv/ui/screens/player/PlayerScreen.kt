@@ -1122,8 +1122,8 @@ fun PlayerScreen(
             !uiState.showStreamInfoOverlay &&
             !uiState.showSubtitleStylePanel &&
             !uiState.showSubtitleDelayOverlay &&
-            !uiState.showEpisodesPanel &&
-            !uiState.showSourcesPanel && !uiState.showChaptersPanel &&
+            (cinemaStyle || !uiState.showEpisodesPanel) &&
+            (cinemaStyle || !uiState.showSourcesPanel) && !uiState.showChaptersPanel &&
             !uiState.showPartyPanel &&
             // Cinema menus open above their button, with the controls still there.
             (cinemaStyle || !uiState.showAudioOverlay) &&
@@ -1406,6 +1406,7 @@ fun PlayerScreen(
                 uiState.loadingMessage.takeIf { uiState.showPlayerLoadingStatus || uiState.isTorrentStream }
             },
             progress = uiState.loadingProgress.takeUnless { uiState.isEpisodeAutoPlaySearching },
+            source = uiState.currentStreamName?.lineSequence()?.map { it.trim() }?.firstOrNull { it.isNotEmpty() },
             modifier = Modifier
                 .fillMaxSize()
                 .zIndex(2f)
@@ -1962,7 +1963,7 @@ fun PlayerScreen(
 
         // Episodes/streams side panel (slides in from right)
         AnimatedVisibility(
-            visible = uiState.showEpisodesPanel && uiState.error == null &&
+            visible = uiState.showEpisodesPanel && !cinemaStyle && uiState.error == null &&
                 !uiState.showEpisodeAutoPlayLoadingOverlay,
             enter = fadeIn(animationSpec = tween(120)),
             exit = fadeOut(animationSpec = tween(120))
@@ -1977,7 +1978,7 @@ fun PlayerScreen(
 
         // Panel itself (slides in from right)
         AnimatedVisibility(
-            visible = uiState.showEpisodesPanel && uiState.error == null &&
+            visible = uiState.showEpisodesPanel && !cinemaStyle && uiState.error == null &&
                 !uiState.showEpisodeAutoPlayLoadingOverlay,
             enter = sheetEnter,
             exit = sheetExit,
@@ -2007,7 +2008,7 @@ fun PlayerScreen(
 
         // Sources panel scrim
         AnimatedVisibility(
-            visible = uiState.showSourcesPanel && uiState.error == null,
+            visible = uiState.showSourcesPanel && uiState.error == null && !cinemaStyle,
             enter = fadeIn(animationSpec = tween(120)),
             exit = fadeOut(animationSpec = tween(120))
 ) {
@@ -2020,7 +2021,7 @@ fun PlayerScreen(
 
         // Sources panel (slides in from right)
         AnimatedVisibility(
-            visible = uiState.showSourcesPanel && uiState.error == null,
+            visible = uiState.showSourcesPanel && uiState.error == null && !cinemaStyle,
             enter = sheetEnter,
             exit = sheetExit,
             modifier = playerControlsDim
@@ -2170,6 +2171,15 @@ fun PlayerScreen(
                 .then(playerControlsDim)
             CinemaAudioMenu(uiState, { viewModel.onEvent(it) }, menuPlacement)
             CinemaSubtitleMenu(uiState, { viewModel.onEvent(it) }, menuPlacement)
+            CinemaEpisodesMenu(uiState, { viewModel.onEvent(it) }, menuPlacement)
+            CinemaSourceMenu(
+                uiState, { viewModel.onEvent(it) },
+                onDismiss = {
+                    if (uiState.currentStreamUrl.isNullOrBlank()) exitPlayer() else viewModel.onEvent(PlayerEvent.OnDismissSourcesPanel)
+                },
+                onExpand = { viewModel.controller.expandSourceFilteredStreamsIfNeeded() },
+                modifier = menuPlacement
+            )
         } else {
             AudioSelectionOverlay(
                 visible = uiState.showAudioOverlay,

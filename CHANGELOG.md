@@ -1,3 +1,23 @@
+# Nuvio TV 1.2.0-beta.10
+
+## 19 December 2026
+
+### New
+- In-app updates: the app now checks this repo's releases, so you can update from inside the app (auto-install stays off unless you turn it on).
+- Long-press a movie poster to download it; the best direct source is picked for you. (Episodes: open the episode first.)
+- New loading screen with artwork, spinner and source name.
+- A plain source that stalls now moves on to the next one of the same quality.
+
+### Improved
+- "Who's watching" screen: black background, logo and a check on the active profile.
+- Sources and Episodes menus in the player match Audio/Subtitles; controls stay visible, episodes show previews.
+- Player sources are ordered 4K, then 1080p, then the rest, with support/donation rows last.
+- Switch Profile closing animation, Skip intro focus look, tidier About ("Made by GadgetCue").
+
+### Fixed
+- Source lists no longer skip rows while scrolling.
+- Duplicate "Downloads" title removed.
+
 # Nuvio TV 1.2.0-beta.8
 
 ## 16 December 2026

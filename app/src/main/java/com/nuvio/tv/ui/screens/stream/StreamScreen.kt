@@ -478,6 +478,28 @@ fun StreamScreen(
             }
         }
     }
+    var downloadStream by remember { mutableStateOf<Stream?>(null) }
+    downloadStream?.let { picked ->
+        DownloadDialog(
+            sourceName = picked.behaviorHints?.filename ?: picked.name ?: picked.addonName,
+            onDismiss = { downloadStream = null },
+            onPick = { dest, tree, treeLabel ->
+                downloadStream = null
+                scope.coroutineLaunch {
+                    val link = viewModel.resolveForDownload(picked)
+                    if (link.url == null) {
+                        Toast.makeText(context, link.error ?: "Cannot download", Toast.LENGTH_LONG).show()
+                    } else {
+                        com.nuvio.tv.core.download.Downloads.enqueue(
+                            context, link.title, link.fileName, link.url, link.headers, dest, tree, treeLabel
+                        )
+                        Toast.makeText(context, "Downloading to ${dest?.label ?: treeLabel}", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        )
+    }
+
     val onFocusRestored = {
         restoreFocusedStream = false
         if (restoreSourceSelection) onSourceSelectionRestoreHandled()
@@ -534,7 +556,8 @@ fun StreamScreen(
                 onRetry = { viewModel.onEvent(StreamScreenEvent.OnRetry) },
                 onMoreNeeded = { viewModel.expandFilteredStreamsIfNeeded() },
                 onSharedSelected = onSharedStreamSelected,
-                onSelected = onStreamSelected
+                onSelected = onStreamSelected,
+                onDownload = { downloadStream = it }
             )
         } else {
             // Content overlay

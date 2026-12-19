@@ -386,6 +386,7 @@ private fun sidebarIcon(item: DrawerItem): ImageVector = when (item.route) {
     Screen.Home.route -> CinemaIcons.SideHome
     Screen.Search.route -> CinemaIcons.SideSearch
     Screen.Library.route -> CinemaIcons.SideLibrary
+    Screen.Downloads.route -> CinemaIcons.SideDownloads
     Screen.Settings.route -> CinemaIcons.SideSettings
     Screen.Calendar.route -> CinemaGlyphs.Calendar
     Screen.LiveTv.route -> CinemaGlyphs.LiveTv

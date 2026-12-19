@@ -122,10 +122,10 @@ fun AboutSettingsContent(
                             .fillMaxSize()
                             .verticalScroll(aboutScrollState),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         CompositionLocalProvider(LocalBringIntoViewSpec provides defaultBringIntoViewSpec) {
-                            Spacer(modifier = Modifier.height(NuvioTheme.spacing.xs))
+                            Spacer(modifier = Modifier.height(NuvioTheme.spacing.sm))
 
                             // Our own glass tile with its rim, as the About mark.
                             Image(
@@ -138,7 +138,7 @@ fun AboutSettingsContent(
 
                             Text(
                                 text = stringResource(R.string.about_made_with_love),
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.labelLarge,
                                 color = NuvioTheme.colors.TextSecondary,
                                 textAlign = TextAlign.Center
                             )
@@ -151,7 +151,7 @@ fun AboutSettingsContent(
                                 textAlign = TextAlign.Center
                             )
 
-                            Spacer(modifier = Modifier.height(NuvioTheme.spacing.xxs))
+                            Spacer(modifier = Modifier.height(NuvioTheme.spacing.sm))
 
                             if (AppFeaturePolicy.inAppUpdatesEnabled) {
                                 UpdateChannelSettings(initialFocusRequester, modifier = firstRowModifier)

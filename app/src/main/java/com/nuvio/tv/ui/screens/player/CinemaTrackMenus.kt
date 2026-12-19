@@ -20,6 +20,7 @@ import com.nuvio.tv.data.local.NightMode
 import com.nuvio.tv.ui.screens.player.autosync.AutoSyncPreferences
 import com.nuvio.tv.ui.screens.player.autosync.AutoSyncStatusIndicator
 import com.nuvio.tv.ui.theme.CinemaTokens
+import androidx.compose.ui.unit.dp
 import com.nuvio.tv.ui.util.languageCodeToName
 import kotlin.math.roundToInt
 
@@ -452,3 +453,181 @@ private fun percentRow(key: String, label: String, alpha: Float, onPick: (Float)
         onPick((percent + side * 10).coerceIn(0, 100) / 100f)
     }
 }
+
+/** Sources of this title, in the same menu as audio and subtitles. Add-on filter is its own page. */
+@Composable
+internal fun CinemaSourceMenu(
+    uiState: PlayerUiState,
+    onEvent: (PlayerEvent) -> Unit,
+    onDismiss: () -> Unit,
+    onExpand: () -> Unit,
+    modifier: Modifier
+) {
+    val visible = uiState.showSourcesPanel
+    PlayerOverlayScaffold(
+        asPanel = true,
+        visible = visible,
+        onDismiss = onDismiss,
+        modifier = modifier,
+        captureKeys = false,
+        dismissOnBackgroundClick = true
+    ) {
+        var addonPage by remember { mutableStateOf(false) }
+        BackHandler(enabled = visible && addonPage) { addonPage = false }
+        androidx.compose.runtime.LaunchedEffect(visible) { if (visible) onExpand() }
+        val addons = remember(uiState.sourceAvailableAddons, uiState.sourceChips) {
+            buildList {
+                addAll(uiState.sourceAvailableAddons)
+                uiState.sourceChips.forEach { if (it.name !in this) add(it.name) }
+            }
+        }
+        val current = uiState.currentStreamUrl
+        val rows = mutableListOf<CinemaMenuRow>()
+        if (addonPage) {
+            rows += CinemaMenuRow.Choice("addon:all", "All", uiState.sourceSelectedAddonFilter == null) {
+                onEvent(PlayerEvent.OnSourceAddonFilterSelected(null)); addonPage = false
+            }
+            addons.forEach { name ->
+                rows += CinemaMenuRow.Choice("addon:$name", name, uiState.sourceSelectedAddonFilter == name) {
+                    onEvent(PlayerEvent.OnSourceAddonFilterSelected(name)); addonPage = false
+                }
+            }
+        } else {
+            if (addons.size > 1) {
+                rows += CinemaMenuRow.Open("addons", "Add-on", uiState.sourceSelectedAddonFilter ?: "All") { addonPage = true }
+                rows += CinemaMenuRow.Divider("line")
+            }
+            rows += remember(uiState.sourceFilteredStreams, current) {
+                streamMenuRows(uiState.sourceFilteredStreams, current, "stream") { onEvent(PlayerEvent.OnSourceStreamSelected(it)) }
+            }
+            if (uiState.sourceFilteredStreams.isEmpty()) {
+                rows += CinemaMenuRow.Note(
+                    "empty",
+                    uiState.sourceStreamsError ?: stringResource(R.string.stream_finding_source)
+                )
+            }
+        }
+        CinemaPlayerMenu(
+            title = if (addonPage) "Add-on" else "Sources",
+            page = addonPage,
+            rows = rows,
+            open = visible,
+            modifier = menuPlace(uiState.sourcesFromEnd())
+        )
+    }
+}
+
+private fun streamMenuRows(
+    streams: List<com.nuvio.tv.domain.model.Stream>,
+    current: String?,
+    prefix: String,
+    onPick: (com.nuvio.tv.domain.model.Stream) -> Unit
+): List<CinemaMenuRow> = com.nuvio.tv.ui.screens.stream.orderedForMenu(streams).mapIndexed { index, stream ->
+    val url = stream.getStreamUrl()
+    val label = stream.title?.lineSequence()?.map { it.trim() }?.firstOrNull { it.isNotEmpty() }
+        ?: stream.name?.lineSequence()?.map { it.trim() }?.firstOrNull { it.isNotEmpty() }
+        ?: stream.addonName
+    val height = com.nuvio.tv.core.streams.StreamRankingFacts.parse(
+        listOfNotNull(stream.behaviorHints?.filename, stream.name, stream.title, stream.description).joinToString(" ")
+    ).resolution.takeIf { it > 0 } ?: stream.qualityValue
+    val quality = when { height >= 2160 -> "4K"; height > 0 -> "${height}p"; else -> null }
+    val size = stream.behaviorHints?.videoSize?.takeIf { it > 0 }?.let {
+        if (it >= 1_073_741_824L) "%.1f GB".format(it / 1_073_741_824.0) else "${it / 1_048_576L} MB"
+    }
+    CinemaMenuRow.Choice(
+        key = "$prefix:$index:${url ?: label}",
+        label = label,
+        checked = url != null && url == current,
+        detail = listOfNotNull(quality, size, stream.addonName).joinToString(" · "),
+        onClick = { onPick(stream) }
+    )
+}
+
+/** Episodes with a preview of each, by season, then the sources of the one picked, in the player menu style. */
+@Composable
+internal fun CinemaEpisodesMenu(uiState: PlayerUiState, onEvent: (PlayerEvent) -> Unit, modifier: Modifier) {
+    val visible = uiState.showEpisodesPanel && !uiState.showEpisodeAutoPlayLoadingOverlay
+    PlayerOverlayScaffold(
+        asPanel = true,
+        visible = visible,
+        onDismiss = { onEvent(PlayerEvent.OnDismissEpisodesPanel) },
+        modifier = modifier,
+        captureKeys = false,
+        dismissOnBackgroundClick = true
+    ) {
+        var seasonPage by remember { mutableStateOf(false) }
+        BackHandler(enabled = visible && seasonPage) { seasonPage = false }
+        val seasons = uiState.episodesAvailableSeasons.sorted()
+        val rows = mutableListOf<CinemaMenuRow>()
+        var title = "Episodes"
+        var startKey: String? = null
+        if (uiState.showEpisodeStreams) {
+            title = "Sources"
+            rows += remember(uiState.episodeFilteredStreams, uiState.currentStreamUrl) {
+                streamMenuRows(uiState.episodeFilteredStreams, uiState.currentStreamUrl, "estream") {
+                    onEvent(PlayerEvent.OnEpisodeStreamSelected(it))
+                }
+            }
+            if (rows.isEmpty()) {
+                rows += CinemaMenuRow.Note("empty", stringResource(R.string.stream_finding_source))
+            }
+        } else if (seasonPage) {
+            title = "Season"
+            seasons.forEach { season ->
+                rows += CinemaMenuRow.Choice(
+                    "season:$season", if (season == 0) "Specials" else "Season $season",
+                    uiState.episodesSelectedSeason == season
+                ) {
+                    onEvent(PlayerEvent.OnEpisodeSeasonSelected(season)); seasonPage = false
+                }
+            }
+        } else {
+            if (seasons.size > 1) {
+                val selected = uiState.episodesSelectedSeason
+                rows += CinemaMenuRow.Open(
+                    "seasons", "Season",
+                    if (selected == 0) "Specials" else "Season ${selected ?: seasons.first()}"
+                ) { seasonPage = true }
+                rows += CinemaMenuRow.Divider("line")
+            }
+            uiState.episodes.forEach { video ->
+                val current = video.season == uiState.currentSeason && video.episode == uiState.currentEpisode
+                val key = "ep:${video.id}"
+                if (current) startKey = key
+                rows += CinemaMenuRow.Choice(
+                    key = key,
+                    label = video.title.ifBlank { "Episode ${video.episode ?: ""}" },
+                    checked = current,
+                    detail = listOfNotNull(
+                        video.episode?.let { "E$it" },
+                        video.runtime?.let { "$it min" }
+                    ).joinToString(" · "),
+                    thumbnail = video.thumbnail,
+                    onClick = { onEvent(PlayerEvent.OnEpisodeSelected(video)) }
+                )
+            }
+            if (uiState.episodes.isEmpty()) {
+                rows += CinemaMenuRow.Note(
+                    "empty",
+                    uiState.episodesError ?: stringResource(R.string.stream_finding_source)
+                )
+            }
+        }
+        CinemaPlayerMenu(
+            title = title,
+            page = if (uiState.showEpisodeStreams) 2 else if (seasonPage) 1 else 0,
+            rows = rows,
+            open = visible,
+            startKey = startKey,
+            width = if (uiState.showEpisodeStreams || seasonPage) 226.dp else 330.dp,
+            modifier = menuPlace(uiState.episodesFromEnd())
+        )
+    }
+}
+
+/** Where a button's menu sits, counted from the end: More is 0, then audio, subtitles, episodes, sources. */
+private fun PlayerUiState.episodesFromEnd() =
+    1 + (if (audioTracks.isNotEmpty()) 1 else 0) + (if (hasSubtitleChoice()) 1 else 0)
+
+private fun PlayerUiState.sourcesFromEnd() =
+    episodesFromEnd() + (if (currentSeason != null && currentEpisode != null) 1 else 0)

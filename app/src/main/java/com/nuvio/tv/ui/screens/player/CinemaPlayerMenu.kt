@@ -25,6 +25,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -66,6 +70,7 @@ internal sealed interface CinemaMenuRow {
         val label: String,
         val checked: Boolean = false,
         val detail: String? = null,
+        val thumbnail: String? = null,
         val onClick: () -> Unit
     ) : CinemaMenuRow
 
@@ -124,12 +129,13 @@ internal fun CinemaPlayerMenu(
     rows: List<CinemaMenuRow>,
     open: Boolean,
     modifier: Modifier = Modifier,
-    startKey: String? = null
+    startKey: String? = null,
+    width: Dp = 226.dp
 ) {
     val isOpen by rememberUpdatedState(open)
     Column(
         modifier = modifier
-            .width(226.dp)
+            .width(width)
             .clip(MenuShape)
             .background(MenuFill)
             .border(0.75.dp, Color.White.copy(alpha = 0.06f), MenuShape)
@@ -160,6 +166,10 @@ internal fun CinemaPlayerMenu(
             val listState = rememberLazyListState(initialFirstVisibleItemIndex = (start - 3).coerceAtLeast(0))
             var focusedKey by remember { mutableStateOf(rows.getOrNull(start)?.key) }
             val requester = remember { FocusRequester() }
+            val requesters = remember { HashMap<String, FocusRequester>() }
+            val moveScope = rememberCoroutineScope()
+            var cursor by remember { mutableIntStateOf(start) }
+            var moveJob by remember { mutableStateOf<Job?>(null) }
             LaunchedEffect(open) {
                 if (open) requester.requestFocusAfterFrames(frames = 1)
             }
@@ -174,7 +184,28 @@ internal fun CinemaPlayerMenu(
             CinemaMenuScroll {
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.heightIn(max = 330.dp).graphicsLayer {
+                    modifier = Modifier.heightIn(max = 330.dp).onPreviewKeyEvent { event ->
+                        // One row per key press, in order: a held key never jumps over rows that are not on screen yet.
+                        val native = event.nativeKeyEvent
+                        val dir = when (native.keyCode) {
+                            KeyEvent.KEYCODE_DPAD_DOWN -> 1
+                            KeyEvent.KEYCODE_DPAD_UP -> -1
+                            else -> return@onPreviewKeyEvent false
+                        }
+                        if (native.action != KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent true
+                        var i = cursor.coerceIn(0, (rows.size - 1).coerceAtLeast(0)) + dir
+                        while (i in rows.indices && !rows[i].takesFocus()) i += dir
+                        if (i !in rows.indices) return@onPreviewKeyEvent true
+                        cursor = i
+                        moveJob?.cancel()
+                        moveJob = moveScope.launch {
+                            if (listState.layoutInfo.visibleItemsInfo.none { it.index == i }) {
+                                listState.scrollToItem((i - 2).coerceAtLeast(0))
+                            }
+                            requesters.getOrPut(rows[i].key) { FocusRequester() }.requestFocusAfterFrames(frames = 1)
+                        }
+                        true
+                    }.graphicsLayer {
                         alpha = reveal.value
                         translationY = (1f - reveal.value) * 8.dp.toPx()
                     }
@@ -182,11 +213,18 @@ internal fun CinemaPlayerMenu(
                     items(rows, key = { it.key }) { row ->
                         val focus = Modifier
                             .then(if (row.key == focusedKey) Modifier.focusRequester(requester) else Modifier)
-                            .onFocusChanged { if (it.isFocused) focusedKey = row.key }
+                            .focusRequester(requesters.getOrPut(row.key) { FocusRequester() })
+                            .onFocusChanged {
+                                if (it.isFocused) {
+                                    focusedKey = row.key
+                                    if (moveJob?.isActive != true) cursor = rows.indexOfFirst { r -> r.key == row.key }
+                                }
+                            }
                         when (row) {
                             is CinemaMenuRow.Choice -> MenuLine(
                                 label = row.label,
                                 small = row.detail,
+                                thumbnail = row.thumbnail,
                                 ticked = row.checked,
                                 onClick = row.onClick,
                                 modifier = focus
@@ -236,7 +274,8 @@ private fun MenuLine(
     onSide: ((Int, Int) -> Unit)? = null,
     ticked: Boolean = false,
     chevron: Boolean = false,
-    swatch: Color? = null
+    swatch: Color? = null,
+    thumbnail: String? = null
 ) {
     var focused by remember { mutableStateOf(false) }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -248,7 +287,7 @@ private fun MenuLine(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
-            .height(if (tall) 45.dp else 35.dp)
+            .height(if (thumbnail != null) 60.dp else if (tall) 45.dp else 35.dp)
             .graphicsLayer {
                 scaleX = 1f + 0.025f * lift.value
                 scaleY = scaleX
@@ -276,6 +315,19 @@ private fun MenuLine(
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f, pressedScale = 1f)
     ) {
         if (ticked) SideIcon(CinemaGlyphs.Tick, Modifier.align(Alignment.CenterStart).padding(start = 10.dp).size(16.dp))
+        if (thumbnail != null) {
+            coil3.compose.AsyncImage(
+                model = thumbnail,
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 34.dp)
+                    .size(width = 80.dp, height = 45.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.White.copy(alpha = 0.08f))
+            )
+        }
         if (swatch != null) {
             Box(
                 Modifier
@@ -291,7 +343,7 @@ private fun MenuLine(
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .padding(
-                    start = 35.dp,
+                    start = if (thumbnail != null) 124.dp else 35.dp,
                     end = when {
                         onSide != null -> 48.dp
                         chevron -> 30.dp

@@ -1393,6 +1393,35 @@ class StreamScreenViewModel @Inject constructor(
 
     fun abandonPendingUsenetPlayback() = pendingUsenetPlayback.release()
 
+    /** A file address that can be saved, or why this source cannot be. */
+    data class DownloadLink(val url: String?, val headers: Map<String, String>, val fileName: String, val title: String, val error: String?)
+
+    /** Finds the plain HTTP link of [stream] (resolving a debrid one) without touching the page or playback. */
+    suspend fun resolveForDownload(stream: Stream): DownloadLink {
+        val label = title.ifBlank { stream.name.orEmpty() }
+        fun fail(msg: String) = DownloadLink(null, emptyMap(), "", label, msg)
+        if (stream.isUsenet() || stream.serverTarget != null || stream.youTubeIdToResolve() != null) {
+            return fail("This source cannot be downloaded")
+        }
+        var source = stream
+        if (directDebridResolver.shouldResolveToPlayableStream(stream)) {
+            source = when (val r = directDebridResolver.resolveToPlayableStream(stream, season, episode)) {
+                is com.nuvio.tv.core.debrid.DirectDebridPlayableResult.Success -> r.stream
+                com.nuvio.tv.core.debrid.DirectDebridPlayableResult.MissingApiKey -> return fail("Debrid key is missing")
+                com.nuvio.tv.core.debrid.DirectDebridPlayableResult.NotCached -> return fail("Not cached on the debrid service")
+                else -> return fail("Could not get the download link")
+            }
+        }
+        val url = source.getStreamUrl()?.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }
+            ?: return fail("Torrent sources need a debrid service to download")
+        val raw = source.behaviorHints?.filename?.takeIf { it.isNotBlank() }
+            ?: runCatching { android.net.Uri.parse(url).lastPathSegment }.getOrNull()?.takeIf { it.contains('.') && it.length < 120 }
+            ?: "$label.mkv"
+        val name = raw.replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001f]"), "_").trim().ifEmpty { "video.mkv" }
+        val ep = if (season != null && episode != null) " S%02dE%02d".format(season, episode) else ""
+        return DownloadLink(url, source.behaviorHints?.proxyHeaders?.request.orEmpty(), name, label + ep, null)
+    }
+
     suspend fun resolveStreamForPlayback(
         stream: Stream,
         saveLastLink: Boolean = true,
@@ -1412,6 +1441,17 @@ class StreamScreenViewModel @Inject constructor(
             streamResolutionJob = null
             return resolveForPlayback(stream, saveLastLink) { failure ->
                 showDirectDebridPlaybackError(failure.message, failure.refreshStreams)
+            }?.also { result ->
+                // A plain source that fails in the player moves to another one of the same quality.
+                val session = com.nuvio.tv.core.player.StreamFallbackSession(
+                    stream, _uiState.value.filteredStreams.ifEmpty { _uiState.value.allStreams },
+                    isEnabled = { true },
+                    messages = com.nuvio.tv.core.player.streamFallbackMessages(context)
+                )
+                if (session.enabled) {
+                    session.resolved(stream)
+                    com.nuvio.tv.core.player.StreamFallbackHandoff.put(streamCacheKey, playbackProfileId, playbackUrlFor(result), session)
+                }
             }
         }
         val selectionJob = kotlinx.coroutines.currentCoroutineContext()[Job]

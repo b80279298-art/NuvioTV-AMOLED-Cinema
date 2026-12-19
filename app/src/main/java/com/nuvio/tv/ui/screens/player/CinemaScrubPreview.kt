@@ -53,7 +53,7 @@ import kotlin.math.roundToInt
 private val previewDecoder = Mutex()
 
 @Composable
-internal fun CinemaScrubPreview(viewModel: PlayerViewModel, position: Long, progress: Float) {
+internal fun CinemaScrubPreview(viewModel: PlayerViewModel, position: Long, progress: Float, visible: Boolean = true) {
     val context = LocalContext.current.applicationContext
     val controller = viewModel.controller
     val player by viewModel.uiState.collectAsState()
@@ -66,11 +66,12 @@ internal fun CinemaScrubPreview(viewModel: PlayerViewModel, position: Long, prog
     var frame by remember(url) { mutableStateOf<Bitmap?>(null) }
     val canDecode = !protected && url.isNotBlank()
     val latestPending = rememberUpdatedState(pending)
+    val shown = rememberUpdatedState(visible)
 
     // Follow the actual playback surface after release. Two alternating buffers
     // keep the displayed frame intact while the next copy is in flight.
-    LaunchedEffect(url, pending, player.isBuffering, protected) {
-        if (pending || protected || player.isBuffering) return@LaunchedEffect
+    LaunchedEffect(url, pending, player.isBuffering, protected, visible) {
+        if (!visible || pending || protected || player.isBuffering) return@LaunchedEffect
         val handler = Handler(Looper.getMainLooper())
         var spare: Bitmap? = null
         while (isActive) {
@@ -129,7 +130,7 @@ internal fun CinemaScrubPreview(viewModel: PlayerViewModel, position: Long, prog
     }
     val shape = RoundedCornerShape(12.5.dp)
     val fade = remember { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(Unit) { fade.animateTo(1f, CinemaTokens.libraryFade) }
+    LaunchedEffect(visible) { if (visible) fade.animateTo(1f, CinemaTokens.libraryFade) else fade.snapTo(0f) }
     Box(
         Modifier.layout { measurable, constraints ->
             val w = minOf(200.dp.roundToPx(), constraints.maxWidth)
@@ -144,7 +145,7 @@ internal fun CinemaScrubPreview(viewModel: PlayerViewModel, position: Long, prog
     ) {
         Icon(CinemaGlyphs.Film, null, Modifier.size(24.dp), tint = CinemaTokens.TextSecondary)
         // Keep the decoder attached across key-up and direction reversals.
-        if (remote && canDecode) key(url) { NetworkPreview(viewModel, url, target, latestPending) }
+        if (remote && canDecode) key(url) { NetworkPreview(viewModel, url, target, latestPending, shown) }
         frame?.let { bitmap ->
             Image(bitmap.asImageBitmap(), null, Modifier.fillMaxSize().background(Color.Black), contentScale = ContentScale.Fit)
         }
@@ -157,7 +158,7 @@ internal fun CinemaScrubPreview(viewModel: PlayerViewModel, position: Long, prog
 
 // A muted, paused decoder follows the latest seek target, including HLS and DASH.
 @Composable
-private fun NetworkPreview(model: PlayerViewModel, url: String, target: State<Long>, pending: State<Boolean>) {
+private fun NetworkPreview(model: PlayerViewModel, url: String, target: State<Long>, pending: State<Boolean>, shown: State<Boolean>) {
     val context = LocalContext.current
     val texture = remember(url) { TextureView(context).apply { isOpaque = false } }
     AndroidView(factory = { texture }, modifier = Modifier.fillMaxSize())
@@ -194,8 +195,8 @@ private fun NetworkPreview(model: PlayerViewModel, url: String, target: State<Lo
             // Media3 coalesces seeks in scrubbing mode. Drop intermediate remote
             // repeats and send a final target even when release precedes buffering.
             var wasPending = pending.value
-            snapshotFlow { target.value to pending.value }.conflate().collect { (position, moving) ->
-                if (preview.playerError != null) return@collect
+            snapshotFlow { Triple(target.value, pending.value, shown.value) }.conflate().collect { (position, moving, _) ->
+                if (!shown.value || preview.playerError != null) return@collect
                 val next = position.coerceAtLeast(0L)
                 if (next != requested && (moving || wasPending || kotlin.math.abs(next - requested) >= 2000L)) {
                     preview.seekTo(next)

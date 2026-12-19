@@ -830,6 +830,10 @@ private fun ProfileSelectionBackground(
     focusedAvatarColor: Color,
     profileBackground: ProfileBackgroundArtwork?
 ) {
+    if (true) {
+        Box(Modifier.fillMaxSize().background(Color.Black))
+        return
+    }
     val animatedAvatarColor by animateColorAsState(
         targetValue = focusedAvatarColor,
         animationSpec = tween(durationMillis = 520),
@@ -928,10 +932,10 @@ private fun ProfileSelectionMainContent(
             ),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        MemberBrandWordmark(
-            height = ProfileSelectionSpacing.LogoHeight,
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(R.drawable.cinema_icon_tile),
             contentDescription = stringResource(R.string.cd_nuvio_logo),
-            drawableOverride = brandWordmarkRes
+            modifier = Modifier.size(72.dp).clip(RoundedCornerShape(16.dp))
         )
 
         Spacer(modifier = Modifier.height(ProfileSelectionSpacing.LogoToHeading))
@@ -1057,6 +1061,7 @@ internal fun ProfileGrid(
                         enabled = enabled,
                         compact = useCompactCards,
                         profileTheme = profileThemes[profile.id],
+                        isActive = profile.id == activeProfileId,
                         onFocused = {
                             lastFocusedIndex = index
                             onProfileFocused(profile)
@@ -1100,6 +1105,7 @@ private fun ProfileCard(
     enabled: Boolean,
     compact: Boolean,
     profileTheme: com.nuvio.tv.domain.model.AppTheme? = null,
+    isActive: Boolean = false,
     onFocused: () -> Unit,
     onClick: () -> Unit,
     onLongPress: () -> Unit
@@ -1222,6 +1228,19 @@ private fun ProfileCard(
                     size = avatarSize,
                     avatarImageUrl = avatarImageUrl
                 )
+            }
+
+            if (isActive) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = (-8).dp, y = 8.dp)
+                        .size(if (compact) 22.dp else 26.dp)
+                        .background(Color(0xFF30D158), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("\u2713", color = Color.White, fontSize = if (compact) 13.sp else 15.sp, fontWeight = FontWeight.Bold)
+                }
             }
 
             if (profile.isPrimary) {

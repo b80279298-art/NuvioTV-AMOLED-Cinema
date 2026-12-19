@@ -47,7 +47,8 @@ class PosterOptionsController @Inject constructor(
     private val watchProgressRepository: WatchProgressRepository,
     private val metaRepository: MetaRepository,
     private val watchedSeriesStateHolder: WatchedSeriesStateHolder,
-    private val tmdbService: TmdbService
+    private val tmdbService: TmdbService,
+    private val posterDownloader: PosterDownloader
 ) {
     private val _state = MutableStateFlow(PosterOptionsState())
     val state: StateFlow<PosterOptionsState> = _state.asStateFlow()
@@ -187,6 +188,11 @@ class PosterOptionsController @Inject constructor(
             targetFlow.value = canonical
         }
         return canonical
+    }
+
+    fun downloadTarget() {
+        val item = _state.value.target ?: return
+        posterDownloader.download(item)
     }
 
     fun dismiss() {

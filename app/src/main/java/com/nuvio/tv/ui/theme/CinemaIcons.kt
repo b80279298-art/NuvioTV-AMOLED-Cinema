@@ -85,6 +85,11 @@ object CinemaIcons {
         ),
         stroke = 1.5f
     )
+    val SideDownloads = build(
+        "SideDownloads",
+        lines = listOf("M12 3.5 V15 M7 10.5 L12 15.5 L17 10.5 M4.5 19.5 H19.5"),
+        stroke = 2f
+    )
     val SideSettings = ImageVector.Builder("SideSettings", 24.dp, 24.dp, 24f, 24f).apply {
         fun line(path: String, width: Float) = addPath(
             addPathNodes(path), stroke = SolidColor(Color.White), strokeLineWidth = width, strokeLineCap = StrokeCap.Round

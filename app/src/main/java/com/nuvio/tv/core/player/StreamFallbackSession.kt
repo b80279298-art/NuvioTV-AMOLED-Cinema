@@ -19,8 +19,13 @@ internal class StreamFallbackSession(
     private val messages: StreamFallbackMessages = StreamFallbackMessages()
 ) {
     private val selectedIsUsenet = selected.isUsenet()
+    /** A plain HTTP/debrid source: on failure it moves to another playable source of the same quality. */
+    private val selectedIsDirect = selected.isDirectSource()
+    /** True for plain HTTP/debrid playback, where a long stall is worth leaving for another source. */
+    val plainSource: Boolean get() = selectedIsDirect
+    private val selectedHeight = selected.fallbackHeight()
     private var playbackUrl: String? = null
-    val enabled: Boolean get() = selectedIsUsenet && isEnabled()
+    val enabled: Boolean get() = (selectedIsUsenet && isEnabled()) || selectedIsDirect
     private val attempted = mutableSetOf<StreamFallbackKey>()
     private val remaining: ArrayDeque<Stream>
     private var preparationSpentMs = 0L
@@ -43,7 +48,10 @@ internal class StreamFallbackSession(
         get() = enabled && !engineFailed && preparationSpentMs < 120_000L && attempts < maxAttempts.coerceIn(0, 50) &&
             remaining.any { eligible(it) }
 
-    private fun eligible(stream: Stream) = stream.canAutoFallback() &&
+    private fun canTry(stream: Stream) = if (selectedIsUsenet) stream.canAutoFallback()
+        else stream.isDirectSource() && !stream.getStreamUrl().isNullOrBlank() && stream.fallbackHeight() == selectedHeight
+
+    private fun eligible(stream: Stream) = canTry(stream) &&
         stream.fallbackKey() !in attempted && stream.servers.orEmpty().sorted() !in failedProviders &&
         !isUnplayable(stream)
 
@@ -51,7 +59,9 @@ internal class StreamFallbackSession(
         val key = selected.fallbackKey()
         val index = orderedStreams.indexOf(selected).takeIf { it >= 0 }
             ?: orderedStreams.indexOfFirst { it.fallbackKey() == key }
-        remaining = ArrayDeque(orderedStreams.drop(if (index < 0) 0 else index + 1))
+        val after = orderedStreams.drop(if (index < 0) 0 else index + 1)
+        // Same-quality alternatives are tried even when they sit above the failed one.
+        remaining = ArrayDeque(if (selectedIsDirect && index > 0) after + orderedStreams.take(index) else after)
         attempted += key
     }
 
@@ -75,7 +85,7 @@ internal class StreamFallbackSession(
 
     /** A normal torrent/HTTP failure must never reuse an earlier Usenet queue. */
     fun ownsPlayback(url: String): Boolean =
-        selectedIsUsenet && url.isNotBlank() && url == playbackUrl
+        (selectedIsUsenet || selectedIsDirect) && url.isNotBlank() && (selectedIsDirect || url == playbackUrl)
 
     fun canFallbackFrom(url: String): Boolean =
         ownsPlayback(url) && canAdvance
@@ -249,4 +259,11 @@ internal object StreamFallbackHandoff {
     @Synchronized
     fun take(contentKey: String, profileId: Int?, url: String?): StreamFallbackSession? =
         sessions.remove(Key(contentKey, profileId, url))
+}
+
+private fun Stream.isDirectSource(): Boolean = !isUsenet() && !isExternal() && !isYouTube()
+
+private fun Stream.fallbackHeight(): Int {
+    val text = listOfNotNull(behaviorHints?.filename, name, title, description).joinToString(" ")
+    return com.nuvio.tv.core.streams.StreamRankingFacts.parse(text).resolution.takeIf { it > 0 } ?: qualityValue.coerceAtLeast(0)
 }

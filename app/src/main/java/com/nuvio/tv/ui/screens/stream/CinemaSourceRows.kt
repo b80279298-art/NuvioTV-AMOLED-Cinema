@@ -50,13 +50,19 @@ internal fun cinemaSources(streams: List<Stream>, known: MutableMap<Stream, Cine
     }
 }
 
+private fun tier(h: Int): Int = when {
+    h >= 2160 -> 100000 + h
+    h >= 1080 -> 50000 + h
+    else -> h
+}
+
 internal fun List<CinemaSource>.pick(height: Int?, language: String?, sort: CinemaSourceSort): List<CinemaSource> {
     val kept = if (height == null && language == null) this else filter {
         (height == null || it.height == height) &&
             (language == null || language in it.languages)
     }
     val sorted = when (sort) {
-        CinemaSourceSort.RECOMMENDED -> kept
+        CinemaSourceSort.RECOMMENDED -> kept.sortedByDescending { tier(it.height) }
         CinemaSourceSort.QUALITY -> kept.sortedByDescending { it.height }
         CinemaSourceSort.LARGEST -> kept.sortedByDescending { it.sizeBytes ?: -1L }
         CinemaSourceSort.SMALLEST -> kept.sortedBy { it.sizeBytes ?: Long.MAX_VALUE }
@@ -144,3 +150,7 @@ private fun languagesIn(text: String): List<String> = buildSet {
         FlagLanguage[country]?.let(::add)
     }
 }.toList()
+
+/** The Choose a Source order for other menus: 4K, then Full HD, then the rest, add-on support asks last. */
+internal fun orderedForMenu(streams: List<Stream>): List<Stream> =
+    cinemaSources(streams, HashMap()).pick(null, null, CinemaSourceSort.RECOMMENDED).map { it.stream }

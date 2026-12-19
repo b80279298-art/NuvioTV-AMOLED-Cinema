@@ -121,7 +121,8 @@ internal fun CinemaStreamPage(
     onRetry: () -> Unit,
     onMoreNeeded: () -> Unit,
     onSharedSelected: (Stream) -> Unit,
-    onSelected: (Stream) -> Unit
+    onSelected: (Stream) -> Unit,
+    onDownload: ((Stream) -> Unit)? = null
 ) {
     var height by rememberSaveable { mutableStateOf<Int?>(null) }
     var language by rememberSaveable { mutableStateOf<String?>(null) }
@@ -203,7 +204,7 @@ internal fun CinemaStreamPage(
                                 val scrollOffsetPx = with(density) {
                                     (SourceRowHeight / 2).roundToPx() - focusCentreInListPx.roundToInt()
                                 }
-                                listState.animateScrollToItem(destination, scrollOffset = scrollOffsetPx)
+                                listState.scrollToItem(destination, scrollOffset = scrollOffsetPx)
                                 if (pendingSourceIndex == destination) {
                                     if (destinationRequester.requestFocusAfterFrames(frames = 1)) {
                                         focusedSourceIndex = destination
@@ -244,7 +245,8 @@ internal fun CinemaStreamPage(
                 showSelectedTab()
                 selectedTab.requestFocusAfterFrames(frames = 1)
             }
-        } else if (sourceCount > 0) {
+        } else if (sourceCount > 0 && !(held && pendingSourceIndex != null)) {
+            // A held key waits for the row it already moved to, so no row is jumped over.
             val target = (from + direction).coerceIn(0, sourceCount - 1)
             if (target != from) focusSource(target)
         }
@@ -336,6 +338,14 @@ internal fun CinemaStreamPage(
             modifier = Modifier.fillMaxSize()
         )
         Box(Modifier.fillMaxSize().background(PageShade))
+        if (onDownload != null) {
+            Text(
+                "Hold OK on a source to download",
+                style = SourceText.Detail,
+                color = Color.White.copy(alpha = 0.5f),
+                modifier = Modifier.align(Alignment.BottomStart).padding(start = CinemaTokens.SideMargin, bottom = 14.dp)
+            )
+        }
 
         Column(
             Modifier
@@ -514,6 +524,7 @@ internal fun CinemaStreamPage(
                         note = if (partySource?.matches(source.stream) == true) stringResource(R.string.party_source) else null,
                         onFocus = { current = it },
                         onClick = { onSelected(source.stream) },
+                        onLongPress = onDownload?.let { d -> { d(source.stream) } },
                         onSide = step,
                         onVertical = moveSourceFocus,
                         modifier = Modifier
