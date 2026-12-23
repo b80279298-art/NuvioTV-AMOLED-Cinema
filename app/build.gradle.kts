@@ -128,6 +128,8 @@ val releaseKeyPasswordValue = env("NUVIO_RELEASE_KEY_PASSWORD")
     ?: localProperties.getProperty("NUVIO_RELEASE_KEY_PASSWORD", "815787")
 val releaseStorePasswordValue = env("NUVIO_RELEASE_STORE_PASSWORD")
     ?: localProperties.getProperty("NUVIO_RELEASE_STORE_PASSWORD", "815787")
+// AMOLED fork: the CI passes a monotonic versionCode so builds install over the previous one.
+val amoledVersionCode = env("NUVIO_AMOLED_VERSION_CODE")?.toIntOrNull()
 
 android {
     namespace = "com.nuvio.tv"
@@ -139,7 +141,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1088
+        versionCode = amoledVersionCode ?: 1088
         versionName = "1.2.0-beta.9"
 
         buildConfigField("String", "PARENTAL_GUIDE_API_URL", "\"${localProperties.getProperty("PARENTAL_GUIDE_API_URL", "")}\"")

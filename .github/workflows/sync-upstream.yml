@@ -1,0 +1,77 @@
+name: Sync upstream Nuvio
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Merge upstream/dev into a sync branch
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Fetch upstream
+        run: |
+          git remote add upstream https://github.com/NuvioMedia/NuvioTV.git
+          git fetch upstream dev
+
+      - name: Attempt the merge on a sync branch
+        id: merge
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B sync/upstream-dev
+          if git merge --no-edit upstream/dev; then
+            echo "result=clean" >> "$GITHUB_OUTPUT"
+          else
+            git merge --abort || true
+            echo "result=conflict" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Push sync branch and open/update pull request
+        if: steps.merge.outputs.result == 'clean'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$(git log origin/dev..sync/upstream-dev --oneline)" ]; then
+            echo "Fork is already up to date with upstream/dev."
+            exit 0
+          fi
+          git push -f origin sync/upstream-dev
+          PR=$(gh pr list --head sync/upstream-dev --base dev --state open --json number --jq '.[0].number')
+          if [ -z "$PR" ]; then
+            gh pr create --base dev --head sync/upstream-dev \
+              --title "Sync upstream/dev" \
+              --body "Merge automático do Nuvio oficial (upstream/dev). O workflow de build valida o APK antes de qualquer release."
+          else
+            echo "Updated existing PR #$PR"
+          fi
+
+      - name: Open an issue when the merge has conflicts
+        if: steps.merge.outputs.result == 'conflict'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TITLE="Upstream sync: conflitos em upstream/dev"
+          EXISTING=$(gh issue list --search "$TITLE in:title" --state open --json number --jq '.[0].number')
+          BODY="O merge automático de upstream/dev falhou com conflitos. Resolva manualmente seguindo docs/AMOLED-CINEMA.md."
+          if [ -z "$EXISTING" ]; then
+            gh issue create --title "$TITLE" --body "$BODY"
+          else
+            gh issue comment "$EXISTING" --body "$BODY"
+          fi
