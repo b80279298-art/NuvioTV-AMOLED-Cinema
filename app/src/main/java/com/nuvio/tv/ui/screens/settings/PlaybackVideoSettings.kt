@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -67,7 +69,7 @@ internal fun PlaybackVideoSection(
         title = stringResource(R.string.playback_afr_mode),
         subtitle = null,
         value = frameRateMatchingLabel(settings.frameRateMatchingMode),
-        titleTrailingIcon = if (showAfrWarning) Icons.Default.Warning else null,
+        titleTrailingIcon = if (showAfrWarning) CinemaGlyphs.Warning else null,
         titleTrailingIconTint = NuvioTheme.colors.Warning,
         enabled = enabled,
         modifier = Modifier.focusRequester(frameRateFocusRequester),
@@ -82,7 +84,7 @@ internal fun PlaybackVideoSection(
         checked = settings.resolutionMatchingEnabled,
         onToggle = { onUpdate { setResolutionMatchingEnabled(!settings.resolutionMatchingEnabled) } },
         titleTrailingIcon = if (settings.resolutionMatchingEnabled && !resolutionSwitchingSupported) {
-            Icons.Default.Warning
+            CinemaGlyphs.Warning
         } else {
             null
         },
@@ -261,7 +263,7 @@ private fun AfrCapabilityWarningCard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                imageVector = Icons.Default.Warning,
+                imageVector = CinemaGlyphs.Warning,
                 contentDescription = null,
                 tint = warningTone,
                 modifier = Modifier.size(20.dp)

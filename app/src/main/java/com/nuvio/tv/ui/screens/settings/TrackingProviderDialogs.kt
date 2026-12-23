@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.Crossfade
@@ -717,7 +719,7 @@ private fun TrackingBrandPrimaryButton(
                 )
             } else {
                 Icon(
-                    imageVector = Icons.Default.Sync,
+                    imageVector = CinemaGlyphs.Sync,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp)
                 )

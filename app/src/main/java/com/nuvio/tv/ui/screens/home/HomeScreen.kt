@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -75,7 +76,13 @@ fun HomeScreen(
     onContinueWatchingStartFromBeginning: (ContinueWatchingItem) -> Unit = onContinueWatchingClick,
     onContinueWatchingPlayManually: (ContinueWatchingItem) -> Unit = onContinueWatchingClick,
     onNavigateToCatalogSeeAll: (String, String, String) -> Unit = { _, _, _ -> },
-    onNavigateToFolderDetail: (String, String) -> Unit = { _, _ -> }
+    onNavigateToFolderDetail: (String, String) -> Unit = { _, _ -> },
+    onPlayItem: (MetaPreview) -> Unit = {},
+    onOpenGenre: (genre: String, name: String, colour: Int) -> Unit = { _, _, _ -> },
+    onOpenAddon: (addonBaseUrl: String, name: String) -> Unit = { _, _ -> },
+    onOpenAddons: () -> Unit = {},
+    onOpenCollection: (String, String, String, Int) -> Unit = { _, _, _, _ -> },
+    onOpenMovies: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -175,9 +182,10 @@ fun HomeScreen(
     val effectiveCatalogLoadingStarted = catalogLoadingStarted || uiState.installedAddonsCount > 0
     val effectiveGateReleased = homeStableGateReleased || (
         effectiveCatalogLoadingStarted &&
-            !uiState.isLoading &&
-            initialCwResolved &&
             modernPresentationReady &&
+            // Catalogs are the main Home content. Do not hold them behind the
+            // slower Continue Watching enrichment pipeline; that section fills
+            // in independently after the first catalog rows are already usable.
             (hasCatalogContent || uiState.installedAddonsCount == 0)
         )
     SideEffect {
@@ -202,13 +210,17 @@ fun HomeScreen(
         }
     }
 
+    val cinemaStyle = uiState.homeLayout == HomeLayout.CINEMA
     val posterCardStyle = remember(
         uiState.posterCardWidthDp,
-        uiState.posterCardCornerRadiusDp
+        uiState.posterCardCornerRadiusDp,
+        cinemaStyle
     ) {
-        val computedHeightDp = (uiState.posterCardWidthDp * 1.5f).roundToInt()
+        // The standard size is a touch wider on the Cinema home; a size picked in Settings is kept.
+        val widthDp = if (cinemaStyle && uiState.posterCardWidthDp == 126) 130 else uiState.posterCardWidthDp
+        val computedHeightDp = (widthDp * 1.5f).roundToInt()
         PosterCardStyle(
-            width = uiState.posterCardWidthDp.dp,
+            width = widthDp.dp,
             height = computedHeightDp.dp,
             cornerRadius = uiState.posterCardCornerRadiusDp.dp,
             focusedBorderWidth = PosterCardDefaults.Style.focusedBorderWidth,
@@ -340,6 +352,10 @@ fun HomeScreen(
                         visibleState = homeRevealState,
                         enter = if (useNoEnterTransition) {
                             EnterTransition.None
+                        } else if (uiState.homeLayout == HomeLayout.CINEMA) {
+                            val ease = com.nuvio.tv.ui.theme.CinemaTokens.easeOut
+                            fadeIn(tween(600, easing = ease)) +
+                                slideInVertically(tween(600, easing = ease)) { it / 20 }
                         } else {
                             fadeIn(animationSpec = tween(320)) +
                                 slideInVertically(
@@ -349,7 +365,10 @@ fun HomeScreen(
                         }
                     ) {
                         when (uiState.homeLayout) {
-                            HomeLayout.CLASSIC -> ClassicHomeRoute(
+                            HomeLayout.CLASSIC, HomeLayout.CINEMA -> CompositionLocalProvider(
+                                com.nuvio.tv.ui.theme.LocalCinemaStyle provides (uiState.homeLayout == HomeLayout.CINEMA)
+                            ) {
+                            ClassicHomeRoute(
                                 viewModel = viewModel,
                                 uiState = uiState,
                                 posterCardStyle = posterCardStyle,
@@ -362,8 +381,16 @@ fun HomeScreen(
                                 onNavigateToCatalogSeeAll = onNavigateToCatalogSeeAllStable,
                                 onNavigateToFolderDetail = onNavigateToFolderDetailStable,
                                 isCatalogItemWatched = isCatalogItemWatched,
-                                onCatalogItemLongPress = onCatalogItemLongPress
+                                onCatalogItemLongPress = onCatalogItemLongPress,
+                                onContinueWatchingPlay = onContinueWatchingClick,
+                                onPlayItem = onPlayItem,
+                                onOpenGenre = onOpenGenre,
+                                onOpenAddon = onOpenAddon,
+                                onOpenAddons = onOpenAddons,
+                                onOpenCollection = onOpenCollection,
+                                onOpenMovies = onOpenMovies
                             )
+                            }
 
                             HomeLayout.GRID -> GridHomeRoute(
                                 viewModel = viewModel,
@@ -440,6 +467,12 @@ fun HomeScreen(
         val isSeries = isSeriesLikeType(item.apiType)
         PosterOptionsDialog(
             title = item.name,
+            onPlay = playPoster?.let { play ->
+                {
+                    posterOptionsTarget = null
+                    play(item, selectedPoster.addonBaseUrl)
+                }
+            },
             isInLibrary = uiState.posterLibraryMembership[statusKey] == true,
             isLibraryPending = statusKey in uiState.posterLibraryPending,
             isWatched = movieWatchedStatus[statusKey] == true,
@@ -511,11 +544,28 @@ private fun ClassicHomeRoute(
     onNavigateToCatalogSeeAll: (String, String, String) -> Unit,
     onNavigateToFolderDetail: (String, String) -> Unit = { _, _ -> },
     isCatalogItemWatched: (MetaPreview) -> Boolean,
-    onCatalogItemLongPress: (MetaPreview, String) -> Unit
+    onCatalogItemLongPress: (MetaPreview, String) -> Unit,
+    onContinueWatchingPlay: (ContinueWatchingItem) -> Unit,
+    onPlayItem: (MetaPreview) -> Unit,
+    onOpenGenre: (String, String, Int) -> Unit,
+    onOpenAddon: (String, String) -> Unit,
+    onOpenAddons: () -> Unit,
+    onOpenCollection: (String, String, String, Int) -> Unit,
+    onOpenMovies: () -> Unit
 ) {
     val focusState by viewModel.focusState.collectAsStateWithLifecycle()
     val scrollToTopTrigger by viewModel.scrollToTopTrigger.collectAsStateWithLifecycle()
     ClassicHomeContent(
+        cinema = uiState.homeLayout == HomeLayout.CINEMA,
+        onHeroPlay = onPlayItem,
+        onOpenGenre = onOpenGenre,
+        onOpenAddons = onOpenAddons,
+        onOpenCollection = onOpenCollection,
+        onOpenMovies = onOpenMovies,
+        onContinueWatchingPlay = onContinueWatchingPlay,
+        onHeroToggleLibrary = remember(viewModel) {
+            { item: MetaPreview -> viewModel.openPosterListPicker(item, item.sourceAddonBaseUrl) }
+        },
         uiState = uiState,
         posterCardStyle = posterCardStyle,
         focusState = focusState,

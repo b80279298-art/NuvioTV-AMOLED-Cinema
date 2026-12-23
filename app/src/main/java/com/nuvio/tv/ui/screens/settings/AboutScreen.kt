@@ -2,6 +2,13 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import android.content.Intent
@@ -115,31 +122,36 @@ fun AboutSettingsContent(
                             .fillMaxSize()
                             .verticalScroll(aboutScrollState),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         CompositionLocalProvider(LocalBringIntoViewSpec provides defaultBringIntoViewSpec) {
-                            Spacer(modifier = Modifier.height(NuvioTheme.spacing.xs))
+                            Spacer(modifier = Modifier.height(NuvioTheme.spacing.sm))
 
-                            MemberBrandWordmark(
-                                height = 40.dp,
-                                contentDescription = stringResource(R.string.cd_nuvio_logo)
+                            // Our own glass tile with its rim, as the About mark.
+                            Image(
+                                painter = painterResource(R.drawable.cinema_icon_tile),
+                                contentDescription = stringResource(R.string.cd_nuvio_logo),
+                                modifier = Modifier
+                                    .size(96.dp)
+                                    .clip(RoundedCornerShape(22.dp))
                             )
 
                             Text(
                                 text = stringResource(R.string.about_made_with_love),
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.labelLarge,
                                 color = NuvioTheme.colors.TextSecondary,
                                 textAlign = TextAlign.Center
                             )
 
                             Text(
-                                text = stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
+                                text = stringResource(R.string.app_name) + "  ·  " +
+                                    stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = NuvioTheme.colors.TextSecondary,
                                 textAlign = TextAlign.Center
                             )
 
-                            Spacer(modifier = Modifier.height(NuvioTheme.spacing.xxs))
+                            Spacer(modifier = Modifier.height(NuvioTheme.spacing.sm))
 
                             if (AppFeaturePolicy.inAppUpdatesEnabled) {
                                 UpdateChannelSettings(initialFocusRequester, modifier = firstRowModifier)
@@ -148,7 +160,7 @@ fun AboutSettingsContent(
                             SettingsActionRow(
                                 title = stringResource(R.string.about_privacy_policy),
                                 subtitle = stringResource(R.string.about_privacy_policy_subtitle),
-                                trailingIcon = Icons.AutoMirrored.Filled.OpenInNew,
+                                trailingIcon = CinemaGlyphs.OpenOut,
                                 modifier = if (!AppFeaturePolicy.inAppUpdatesEnabled) {
                                     firstRowModifier.then(
                                         if (initialFocusRequester != null) Modifier.focusRequester(initialFocusRequester)
@@ -170,7 +182,7 @@ fun AboutSettingsContent(
                                 SettingsActionRow(
                                     title = stringResource(R.string.support_nuvio_name),
                                     subtitle = stringResource(R.string.about_supporters_contributors_subtitle),
-                                    trailingIcon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    trailingIcon = CinemaGlyphs.ChevronRight,
                                     onClick = onNavigateToSupportersContributors
                                 )
                             }
@@ -178,7 +190,7 @@ fun AboutSettingsContent(
                             SettingsActionRow(
                                 title = stringResource(R.string.about_licenses_attributions),
                                 subtitle = stringResource(R.string.about_licenses_attributions_subtitle),
-                                trailingIcon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                trailingIcon = CinemaGlyphs.ChevronRight,
                                 onClick = onNavigateToLicensesAttributions
                             )
                         }

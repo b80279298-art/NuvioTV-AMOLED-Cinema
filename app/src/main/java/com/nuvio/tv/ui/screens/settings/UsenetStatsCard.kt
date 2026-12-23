@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -73,11 +75,11 @@ internal fun LazyListScope.usenetStatsCardItems(
 ) {
     if (indexers.isEmpty() && providers.isEmpty()) return
     item(key = "usenet_stats_period") {
-        StatsChoiceRow(R.string.usenet_stats_period, R.string.usenet_stats_period_desc, Icons.Default.DateRange,
+        StatsChoiceRow(R.string.usenet_stats_period, R.string.usenet_stats_period_desc, CinemaGlyphs.Calendar,
             StatsPeriod.entries, stats.period, { it.label }, onPeriod)
     }
     item(key = "usenet_stats_content") {
-        StatsChoiceRow(R.string.usenet_stats_content, R.string.usenet_stats_content_desc, Icons.Default.Movie,
+        StatsChoiceRow(R.string.usenet_stats_content, R.string.usenet_stats_content_desc, CinemaGlyphs.Film,
             StatsContent.entries, stats.content, { it.label }, onContent)
     }
     fun bars(value: (IndexerCounts) -> Int) =
@@ -118,7 +120,7 @@ private fun <T> StatsChoiceRow(title: Int, description: Int, icon: androidx.comp
 private fun StatsResetRow(onReset: () -> Unit) {
     var confirm by remember { mutableStateOf(false) }
     SettingsActionRow(title = stringResource(R.string.usenet_stats_reset), subtitle = stringResource(R.string.usenet_stats_reset_desc),
-        onClick = { confirm = true }, leadingIcon = Icons.Default.DeleteSweep)
+        onClick = { confirm = true }, leadingIcon = CinemaGlyphs.Trash)
     if (confirm) NuvioDialog(title = stringResource(R.string.usenet_stats_reset),
         subtitle = stringResource(R.string.usenet_stats_reset_confirm), onDismiss = { confirm = false }) {
         SettingsDialogActionRow {

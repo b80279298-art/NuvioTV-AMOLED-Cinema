@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -139,7 +141,7 @@ internal fun MediaServerSettingsContent(
                             subtitle = null,
                             value = if (refreshing == connection.id) "…" else null,
                             enabled = connection.enabled && refreshing == null,
-                            leadingIcon = Icons.Default.Sync,
+                            leadingIcon = CinemaGlyphs.Sync,
                             onClick = {
                                 viewModel.refreshLibraries(connection.id) { failure ->
                                     Toast.makeText(context, context.getString(failure.messageRes()), Toast.LENGTH_SHORT).show()
@@ -152,7 +154,7 @@ internal fun MediaServerSettingsContent(
                             SettingsActionRow(
                                 title = stringResource(R.string.servers_sign_in_again),
                                 subtitle = null,
-                                leadingIcon = Icons.Default.Lock,
+                                leadingIcon = CinemaGlyphs.Lock,
                                 onClick = {
                                     signIn = ServerSignInRequest(provider, address = connection.address, username = connection.userName)
                                 }
@@ -163,7 +165,7 @@ internal fun MediaServerSettingsContent(
                         SettingsActionRow(
                             title = stringResource(R.string.servers_remove),
                             subtitle = null,
-                            leadingIcon = Icons.Default.Delete,
+                            leadingIcon = CinemaGlyphs.Trash,
                             onClick = { confirmRemove = true }
                         )
                     }

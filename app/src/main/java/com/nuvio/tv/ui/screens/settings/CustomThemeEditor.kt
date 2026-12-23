@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -208,7 +210,7 @@ internal fun CustomThemeEditor(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(CinemaGlyphs.Pencil, contentDescription = null, modifier = Modifier.size(16.dp))
                         Text(
                             stringResource(R.string.custom_theme_enter_hex),
                             style = MaterialTheme.typography.labelMedium,

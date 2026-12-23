@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.home
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.activity.compose.BackHandler
@@ -979,7 +981,7 @@ private fun SeeAllGridCard(
                     verticalArrangement = Arrangement.Center
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        imageVector = CinemaGlyphs.ArrowRight,
                         contentDescription = null,
                         modifier = Modifier.size(NuvioTheme.spacing.xxl),
                         tint = NuvioTheme.colors.TextSecondary

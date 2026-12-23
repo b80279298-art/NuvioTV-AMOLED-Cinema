@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import androidx.annotation.RawRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -85,7 +87,7 @@ internal fun MediaServersSettingsContent(
                                 failure = uiState.failures[connection.id]
                             ),
                             onClick = { onOpenServer(connection.id) },
-                            leadingIcon = Icons.Default.Dns,
+                            leadingIcon = CinemaGlyphs.Server,
                             modifier = if (connection == connections.first()) focusModifier else Modifier
                         )
                     }

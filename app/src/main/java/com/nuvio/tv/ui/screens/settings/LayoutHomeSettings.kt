@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +48,9 @@ import androidx.tv.material3.Text
 import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.DiscoverLocation
 import com.nuvio.tv.domain.model.HomeImdbRatingsVisibility
+import com.nuvio.tv.core.util.DeviceFormFactor
 import com.nuvio.tv.domain.model.HomeLayout
+import com.nuvio.tv.ui.components.CinemaLayoutPreview
 import com.nuvio.tv.ui.components.ClassicLayoutPreview
 import com.nuvio.tv.ui.components.GridLayoutPreview
 import com.nuvio.tv.ui.components.ModernLayoutPreview
@@ -62,7 +67,12 @@ internal fun LayoutHomeLayoutSection(
             .settingsOptionRow(firstHomeLayoutFocusRequester),
         horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
     ) {
-        listOf(HomeLayout.MODERN, HomeLayout.GRID, HomeLayout.CLASSIC).forEachIndexed { index, layout ->
+        val context = LocalContext.current
+        val layouts = remember(context) {
+            val base = listOf(HomeLayout.MODERN, HomeLayout.GRID, HomeLayout.CLASSIC)
+            if (DeviceFormFactor.isTelevision(context)) listOf(HomeLayout.CINEMA) + base else base
+        }
+        layouts.forEachIndexed { index, layout ->
             LayoutCard(
                 layout = layout,
                 isSelected = uiState.selectedLayout == layout,
@@ -160,6 +170,9 @@ internal fun LayoutHomeContentSection(
             checked = uiState.posterLabelsEnabled,
             onToggle = { onEvent(LayoutSettingsEvent.SetPosterLabelsEnabled(!uiState.posterLabelsEnabled)) }
         )
+    }
+    // Cinema keeps its row titles to one line, so the source name has nowhere to show there.
+    if (uiState.selectedLayout == HomeLayout.CLASSIC || uiState.selectedLayout == HomeLayout.GRID) {
         SettingsToggleRow(
             title = stringResource(R.string.layout_addon_name),
             subtitle = stringResource(R.string.layout_addon_name_sub),
@@ -220,13 +233,16 @@ internal fun LayoutSidebarSection(
     uiState: LayoutSettingsUiState,
     onEvent: (LayoutSettingsEvent) -> Unit
 ) {
-    SettingsToggleRow(
+    // Cinema always uses its own hidden glass sidebar, so these choices only apply elsewhere.
+    if (uiState.selectedLayout != HomeLayout.CINEMA) SettingsToggleRow(
         title = stringResource(R.string.layout_modern_sidebar),
         subtitle = stringResource(R.string.layout_modern_sidebar_sub),
         checked = uiState.modernSidebarEnabled,
         onToggle = { onEvent(LayoutSettingsEvent.SetModernSidebarEnabled(!uiState.modernSidebarEnabled)) }
     )
-    if (uiState.modernSidebarEnabled) {
+    if (uiState.selectedLayout == HomeLayout.CINEMA) {
+        Unit
+    } else if (uiState.modernSidebarEnabled) {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
             SettingsToggleRow(
                 title = stringResource(R.string.layout_modern_sidebar_blur),
@@ -314,6 +330,10 @@ private fun LayoutCard(
                     .height(112.dp)
             ) {
                 when (layout) {
+                    HomeLayout.CINEMA -> CinemaLayoutPreview(
+                        modifier = Modifier.fillMaxWidth(),
+                        animated = animatePreview
+                    )
                     HomeLayout.CLASSIC -> ClassicLayoutPreview(
                         modifier = Modifier.fillMaxWidth(),
                         animated = animatePreview
@@ -337,7 +357,7 @@ private fun LayoutCard(
             ) {
                 if (isSelected) {
                     Icon(
-                        imageVector = Icons.Default.Check,
+                        imageVector = CinemaGlyphs.Tick,
                         contentDescription = null,
                         tint = NuvioTheme.colors.FocusRing,
                         modifier = Modifier
@@ -347,6 +367,7 @@ private fun LayoutCard(
                 }
                 Text(
                     text = when (layout) {
+                        HomeLayout.CINEMA -> stringResource(R.string.layout_cinema)
                         HomeLayout.CLASSIC -> stringResource(R.string.layout_classic)
                         HomeLayout.GRID -> stringResource(R.string.layout_grid)
                         HomeLayout.MODERN -> stringResource(R.string.layout_modern)

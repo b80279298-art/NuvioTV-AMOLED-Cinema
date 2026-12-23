@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -703,7 +705,7 @@ private fun SupporterCard(
             }
 
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                imageVector = CinemaGlyphs.OpenOut,
                 contentDescription = null,
                 tint = if (isFocused) NuvioTheme.colors.FocusRing else NuvioTheme.colors.TextTertiary,
                 modifier = Modifier.size(20.dp)
@@ -772,7 +774,7 @@ private fun SponsorCard(
             }
 
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                imageVector = CinemaGlyphs.OpenOut,
                 contentDescription = null,
                 tint = if (isFocused) NuvioTheme.colors.FocusRing else NuvioTheme.colors.TextTertiary,
                 modifier = Modifier.size(20.dp)
@@ -850,7 +852,7 @@ private fun ContributorCard(
             }
 
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                imageVector = CinemaGlyphs.OpenOut,
                 contentDescription = null,
                 tint = if (isFocused) NuvioTheme.colors.FocusRing else NuvioTheme.colors.TextTertiary,
                 modifier = Modifier.size(20.dp)

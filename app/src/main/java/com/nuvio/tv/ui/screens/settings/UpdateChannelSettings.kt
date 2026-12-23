@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import androidx.activity.ComponentActivity
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -89,7 +91,7 @@ internal fun UpdateChannelSettings(
     SettingsActionRow(
         title = stringResource(R.string.about_check_updates),
         subtitle = stringResource(R.string.about_check_updates_subtitle),
-        trailingIcon = Icons.AutoMirrored.Filled.OpenInNew,
+        trailingIcon = CinemaGlyphs.OpenOut,
         onClick = {
             viewModel.checkForUpdates(force = true, showNoUpdateFeedback = true)
         }

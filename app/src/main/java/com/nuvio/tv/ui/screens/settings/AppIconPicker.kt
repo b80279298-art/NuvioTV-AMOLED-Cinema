@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -231,7 +233,7 @@ private fun AppIconOptionCard(
                 if (selected) {
                     Spacer(modifier = Modifier.width(6.dp))
                     Icon(
-                        imageVector = Icons.Default.Check,
+                        imageVector = CinemaGlyphs.Tick,
                         contentDescription = null,
                         tint = NuvioTheme.colors.Primary,
                         modifier = Modifier.size(18.dp)
@@ -244,7 +246,7 @@ private fun AppIconOptionCard(
 
 internal val AppIconOption.iconResource: Int
     get() = when (this) {
-        AppIconOption.ORIGINAL -> R.mipmap.ic_launcher
+        AppIconOption.ORIGINAL -> R.drawable.cinema_icon_tile
         AppIconOption.ARCTIC_BLUE -> R.mipmap.ic_launcher_arctic_blue
         AppIconOption.EMERALD -> R.mipmap.ic_launcher_emerald
         AppIconOption.ROSE_GOLD -> R.mipmap.ic_launcher_rose_gold
@@ -254,7 +256,7 @@ internal val AppIconOption.iconResource: Int
 
 internal val AppIconOption.bannerResource: Int
     get() = when (this) {
-        AppIconOption.ORIGINAL -> R.mipmap.banner
+        AppIconOption.ORIGINAL -> R.mipmap.banner_cinema
         AppIconOption.ARCTIC_BLUE -> R.mipmap.banner_arctic_blue
         AppIconOption.EMERALD -> R.mipmap.banner_emerald
         AppIconOption.ROSE_GOLD -> R.mipmap.banner_rose_gold

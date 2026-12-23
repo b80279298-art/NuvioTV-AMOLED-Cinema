@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import android.app.Activity
@@ -480,7 +482,7 @@ private fun ThemeSwatchChip(
             ) {
                 if (isSelected) {
                     Icon(
-                        imageVector = Icons.Default.Check,
+                        imageVector = CinemaGlyphs.Tick,
                         contentDescription = stringResource(R.string.cd_selected),
                         tint = palette.onSecondary,
                         modifier = Modifier.size(20.dp)
@@ -555,7 +557,7 @@ private fun SettingsStyleOptionCard(
                 )
                 if (isSelected) {
                     Icon(
-                        imageVector = Icons.Default.Check,
+                        imageVector = CinemaGlyphs.Tick,
                         contentDescription = null,
                         tint = NuvioTheme.colors.Secondary,
                         modifier = Modifier

@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.util.isRtlLayout
 import com.nuvio.tv.ui.screens.party.PartySettingsContent
 import com.nuvio.tv.ui.screens.party.PartyViewModel
@@ -94,6 +96,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.compose.runtime.CompositionLocalProvider
+import com.nuvio.tv.ui.theme.LocalCinemaStyle
 import com.nuvio.tv.BuildConfig
 import com.nuvio.tv.R
 import com.nuvio.tv.core.build.AppFeaturePolicy
@@ -157,19 +161,19 @@ private sealed interface ExperienceModeLoadState {
 
 @Composable
 private fun settingsSectionSpec(category: SettingsCategory): SettingsSectionSpec = when (category) {
-    SettingsCategory.ACCOUNT -> SettingsSectionSpec(category, stringResource(R.string.settings_account), Icons.Default.Person, destination = SettingsSectionDestination.Inline)
-    SettingsCategory.PROFILES -> SettingsSectionSpec(category, stringResource(R.string.settings_profiles), Icons.Default.People, destination = SettingsSectionDestination.Inline)
-    SettingsCategory.WATCH_PARTY -> SettingsSectionSpec(category, stringResource(R.string.party_title), Icons.Rounded.Groups, destination = SettingsSectionDestination.Inline)
-    SettingsCategory.APPEARANCE -> SettingsSectionSpec(category, stringResource(R.string.appearance_title), Icons.Default.Palette, destination = SettingsSectionDestination.Inline)
-    SettingsCategory.LAYOUT -> SettingsSectionSpec(category, stringResource(R.string.settings_layout), Icons.Default.GridView, destination = SettingsSectionDestination.Inline)
-    SettingsCategory.CONTENT_DISCOVERY -> SettingsSectionSpec(category, stringResource(R.string.settings_content_discovery), Icons.Default.Explore, destination = SettingsSectionDestination.Inline)
-    SettingsCategory.PLAYBACK -> SettingsSectionSpec(category, stringResource(R.string.settings_playback), Icons.Rounded.PlayArrow, destination = SettingsSectionDestination.Inline)
-    SettingsCategory.INTEGRATION -> SettingsSectionSpec(category, stringResource(R.string.settings_integration), Icons.Default.Link, destination = SettingsSectionDestination.Inline)
-    SettingsCategory.TRACKING -> SettingsSectionSpec(category, stringResource(R.string.settings_tracking_title), Icons.Default.Sync, destination = SettingsSectionDestination.Inline)
-    SettingsCategory.ADVANCED -> SettingsSectionSpec(category, stringResource(R.string.settings_advanced), Icons.Default.Build, destination = SettingsSectionDestination.Inline)
-    SettingsCategory.ABOUT -> SettingsSectionSpec(category, stringResource(R.string.about_title), Icons.Default.Info, destination = SettingsSectionDestination.Inline)
-    SettingsCategory.DEBUG -> SettingsSectionSpec(category, stringResource(R.string.settings_debug), Icons.Default.BugReport, destination = SettingsSectionDestination.Inline)
-    SettingsCategory.EXPERIENCE -> SettingsSectionSpec(category, stringResource(R.string.settings_experience), Icons.Default.Tune, destination = SettingsSectionDestination.Inline)
+    SettingsCategory.ACCOUNT -> SettingsSectionSpec(category, stringResource(R.string.settings_account), CinemaGlyphs.Person, destination = SettingsSectionDestination.Inline)
+    SettingsCategory.PROFILES -> SettingsSectionSpec(category, stringResource(R.string.settings_profiles), CinemaGlyphs.People, destination = SettingsSectionDestination.Inline)
+    SettingsCategory.WATCH_PARTY -> SettingsSectionSpec(category, stringResource(R.string.party_title), CinemaGlyphs.People, destination = SettingsSectionDestination.Inline)
+    SettingsCategory.APPEARANCE -> SettingsSectionSpec(category, stringResource(R.string.appearance_title), CinemaGlyphs.Palette, destination = SettingsSectionDestination.Inline)
+    SettingsCategory.LAYOUT -> SettingsSectionSpec(category, stringResource(R.string.settings_layout), CinemaGlyphs.Grid, destination = SettingsSectionDestination.Inline)
+    SettingsCategory.CONTENT_DISCOVERY -> SettingsSectionSpec(category, stringResource(R.string.settings_content_discovery), CinemaGlyphs.Compass, destination = SettingsSectionDestination.Inline)
+    SettingsCategory.PLAYBACK -> SettingsSectionSpec(category, stringResource(R.string.settings_playback), CinemaGlyphs.Play, destination = SettingsSectionDestination.Inline)
+    SettingsCategory.INTEGRATION -> SettingsSectionSpec(category, stringResource(R.string.settings_integration), CinemaGlyphs.Link, destination = SettingsSectionDestination.Inline)
+    SettingsCategory.TRACKING -> SettingsSectionSpec(category, stringResource(R.string.settings_tracking_title), CinemaGlyphs.Sync, destination = SettingsSectionDestination.Inline)
+    SettingsCategory.ADVANCED -> SettingsSectionSpec(category, stringResource(R.string.settings_advanced), CinemaGlyphs.Wrench, destination = SettingsSectionDestination.Inline)
+    SettingsCategory.ABOUT -> SettingsSectionSpec(category, stringResource(R.string.about_title), CinemaGlyphs.Info, destination = SettingsSectionDestination.Inline)
+    SettingsCategory.DEBUG -> SettingsSectionSpec(category, stringResource(R.string.settings_debug), CinemaGlyphs.Bug, destination = SettingsSectionDestination.Inline)
+    SettingsCategory.EXPERIENCE -> SettingsSectionSpec(category, stringResource(R.string.settings_experience), CinemaGlyphs.Sliders, destination = SettingsSectionDestination.Inline)
 }
 
 @Composable
@@ -222,6 +226,11 @@ fun SettingsScreen(
 
     val isRtl = isRtlLayout()
     val isHorizonStyle = NuvioTheme.settingsUiStyle == SettingsUiStyle.HORIZON
+    val cinema = LocalCinemaStyle.current
+    // The page pushed over the Cinema list. Saveable for the same reason as allowDetailAutofocus.
+    var cinemaOpenName by rememberSaveable { mutableStateOf<String?>(null) }
+    val cinemaOpen = cinemaOpenName
+        ?.let { name -> visibleSections.firstOrNull { it.category.name == name }?.category }
     var selectedCategory by rememberSaveable {
         mutableStateOf(
             visibleSections.firstOrNull()?.category ?: SettingsCategory.APPEARANCE
@@ -362,12 +371,16 @@ fun SettingsScreen(
     // Back inside the options pane returns to the category rail before it leaves settings, the
     // way back inside a row returns to the start of that row. Anything the pane declares itself,
     // such as the integrations sub sections, composes later and so is asked first.
-    BackHandler(enabled = detailHasFocus) {
+    BackHandler(enabled = if (cinema) cinemaOpen != null else detailHasFocus) {
         // Cleared up front rather than after the request. The rail reports its own focus a frame
         // later, and until it does a second quick press would be consumed here again instead of
         // leaving settings. The result of the request is deliberately not read: either way this
         // press was the step back, and with the flag already cleared the next one carries on out.
         detailHasFocus = false
+        if (cinema) {
+            cinemaOpenName = null
+            allowDetailAutofocus = false
+        }
         focusRailCategory(railFocusCategory)
     }
 
@@ -401,7 +414,7 @@ fun SettingsScreen(
         // and the fallback below moves by direction, which lands wherever is nearest the rail
         // row the user came from, usually the middle of the options.
         var requested = false
-        val deadline = System.nanoTime() + SETTINGS_DETAIL_FOCUS_RETRY_WINDOW_MS * 1_000_000L
+        val deadline = System.nanoTime() + (if (cinema) 900L else SETTINGS_DETAIL_FOCUS_RETRY_WINDOW_MS.toLong()) * 1_000_000L
         while (!requested && System.nanoTime() < deadline) {
             requested = contentFocusRequesters[category]
                 ?.let { runCatching { it.requestFocus() }.getOrDefault(false) } ?: false
@@ -423,17 +436,20 @@ fun SettingsScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(NuvioTheme.colors.Background)
-            .padding(
-                start = NuvioTheme.spacing.xxl,
-                end = NuvioTheme.spacing.xxl,
-                top = if (showBuiltInHeader) NuvioTheme.spacing.xl else 68.dp,
-                bottom = NuvioTheme.spacing.xl
+            .then(if (cinema) Modifier.cinemaSettingsBackground() else Modifier.background(NuvioTheme.colors.Background))
+            .then(
+                if (cinema) Modifier else Modifier.padding(
+                    start = NuvioTheme.spacing.xxl,
+                    end = NuvioTheme.spacing.xxl,
+                    top = if (showBuiltInHeader) NuvioTheme.spacing.xl else 68.dp,
+                    bottom = NuvioTheme.spacing.xl
+                )
             )
     ) {
         SettingsWorkspaceSurface(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxSize(),
+            classicContainer = !cinema
         ) {
 
             val onSectionClick: (SettingsSectionSpec) -> Unit = { section ->
@@ -485,7 +501,105 @@ fun SettingsScreen(
                 }
             }
 
-            if (isHorizonStyle) {
+            if (cinema) {
+                CinemaSettingsShell(
+                    sections = visibleSections,
+                    openCategory = cinemaOpen,
+                    focusedCategory = railFocusCategory,
+                    listState = railListState,
+                    rowFocusRequesters = railFocusRequesters,
+                    listModifier = Modifier
+                        .focusRequester(railContainerFocusRequester)
+                        .focusRestorer()
+                        .onFocusChanged { state ->
+                            val justGainedFocus = !railHadFocus && state.hasFocus
+                            railHadFocus = state.hasFocus
+                            if (justGainedFocus) {
+                                if (railFallbackAttempt == railFocusAttempt) {
+                                    railFallbackAttempt = NO_RAIL_FALLBACK
+                                } else {
+                                    focusRailCategory(railFocusCategory)
+                                }
+                            }
+                        }
+                        .onPreviewKeyEvent { event ->
+                            // The user moving ends a restoration that is still retrying.
+                            if (event.type == KeyEventType.KeyDown && event.key.isDirection()) {
+                                railFocusAttempt += 1L
+                                railFocusJob?.cancel()
+                                railFocusJob = null
+                                railRestoringCategory = null
+                            }
+                            false
+                        },
+                    detailModifier = Modifier
+                        .onKeyEvent { event ->
+                            val backKey = if (isRtl) Key.DirectionRight else Key.DirectionLeft
+                            if (event.type == KeyEventType.KeyDown && event.key == backKey) {
+                                val moved = focusManager.moveFocus(if (isRtl) FocusDirection.Right else FocusDirection.Left)
+                                if (!moved) {
+                                    cinemaOpenName = null
+                                    allowDetailAutofocus = false
+                                    focusRailCategory(railFocusCategory)
+                                }
+                                true
+                            } else {
+                                false
+                            }
+                        }
+                        .onFocusChanged { detailHasFocus = it.hasFocus },
+                    onRowFocused = { category ->
+                        val restoringTo = railRestoringCategory
+                        if (restoringTo == null || restoringTo == category) {
+                            railRestoringCategory = null
+                            railFocusCategoryName = category.name
+                        }
+                    },
+                    onOpen = { section ->
+                        railFocusCategoryName = section.category.name
+                        if (section.destination == SettingsSectionDestination.Inline) {
+                            cinemaOpenName = section.category.name
+                        }
+                        onSectionClick(section)
+                    }
+                ) { category ->
+                    val titleShown = category != SettingsCategory.INTEGRATION ||
+                        integrationSection == IntegrationSettingsSection.Hub
+                    CompositionLocalProvider(LocalSettingsTitleShown provides titleShown) {
+                        SettingsDetailPane(
+                            selectedCategory = category,
+                            isEssentialMode = isEssentialMode,
+                            isAddonManagementReadOnly = isAddonManagementReadOnly,
+                            allowDetailAutofocus = allowDetailAutofocus,
+                            contentFocusRequesters = contentFocusRequesters,
+                            experienceModeViewModel = experienceModeViewModel,
+                            integrationSection = integrationSection,
+                            onSelectIntegrationSection = { section ->
+                                if (section != IntegrationSettingsSection.Hub) {
+                                    integrationHubReturnSection = section
+                                }
+                                integrationSection = section
+                            },
+                            integrationHubReturnSection = integrationHubReturnSection,
+                            integrationHubFocusRequester = integrationHubFocusRequester,
+                            integrationDebridFocusRequester = integrationDebridFocusRequester,
+                            integrationUsenetFocusRequester = integrationUsenetFocusRequester,
+                            integrationTmdbFocusRequester = integrationTmdbFocusRequester,
+                            integrationMdbListFocusRequester = integrationMdbListFocusRequester,
+                            integrationAnimeSkipFocusRequester = integrationAnimeSkipFocusRequester,
+                            onNavigateToManageProfiles = onNavigateToManageProfiles,
+                            onNavigateToAddons = onNavigateToAddons,
+                            onNavigateToPlugins = onNavigateToPlugins,
+                            onNavigateToCatalogOrder = onNavigateToCatalogOrder,
+                            onNavigateToCollections = onNavigateToCollections,
+                            onNavigateToAuthQrSignIn = onNavigateToAuthQrSignIn,
+                            onNavigateToSupportersContributors = onNavigateToSupportersContributors,
+                            onNavigateToLicensesAttributions = onNavigateToLicensesAttributions,
+                            onNavigateToWatchParty = onNavigateToWatchParty
+                        )
+                    }
+                }
+            } else if (isHorizonStyle) {
                 var topBarCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
                 var focusedTabBounds by remember { mutableStateOf<Rect?>(null) }
                 val density = LocalDensity.current
@@ -1153,7 +1267,7 @@ private fun IntegrationSettingsContent(
                                 SettingsActionRow(
                                     title = stringResource(R.string.debrid_title),
                                     subtitle = stringResource(R.string.settings_debrid_subtitle),
-                                    leadingIcon = Icons.Default.CloudDownload,
+                                    leadingIcon = CinemaGlyphs.CloudDown,
                                     onClick = { onSelectSection(IntegrationSettingsSection.Debrid) },
                                     modifier = if (hubEntryTargetSection == IntegrationSettingsSection.Debrid) {
                                         Modifier.focusRequester(hubEntryFocusRequester)
@@ -1166,7 +1280,7 @@ private fun IntegrationSettingsContent(
                                 SettingsActionRow(
                                     title = stringResource(R.string.usenet_title),
                                     subtitle = stringResource(R.string.settings_usenet_subtitle),
-                                    leadingIcon = Icons.Default.Dns,
+                                    leadingIcon = CinemaGlyphs.Server,
                                     onClick = { onSelectSection(IntegrationSettingsSection.Usenet) },
                                     modifier = if (hubEntryTargetSection == IntegrationSettingsSection.Usenet) {
                                         Modifier.focusRequester(hubEntryFocusRequester)
@@ -1205,7 +1319,7 @@ private fun IntegrationSettingsContent(
                                 SettingsActionRow(
                                     title = "Anime-Skip",
                                     subtitle = stringResource(R.string.settings_animeskip_subtitle),
-                                    leadingIcon = Icons.Default.FastForward,
+                                    leadingIcon = CinemaGlyphs.FastForward,
                                     onClick = { onSelectSection(IntegrationSettingsSection.AnimeSkip) },
                                     modifier = if (hubEntryTargetSection == IntegrationSettingsSection.AnimeSkip) {
                                         Modifier.focusRequester(hubEntryFocusRequester)

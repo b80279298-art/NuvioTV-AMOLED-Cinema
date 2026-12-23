@@ -7,6 +7,8 @@
 package com.nuvio.tv.ui.components
 
 import com.nuvio.tv.ui.theme.NuvioTheme
+import com.nuvio.tv.ui.theme.LocalCinemaStyle
+import com.nuvio.tv.ui.theme.CinemaTokens
 import com.nuvio.tv.ui.util.contentTextDirection
 
 import androidx.compose.foundation.BorderStroke
@@ -127,17 +129,24 @@ fun CollectionRowSection(
         }
     }
 
-    Column(modifier = modifier.fillMaxWidth()) {
+    val rowFocused = remember { mutableStateOf(false) }
+    val sideInset = if (LocalCinemaStyle.current) CinemaTokens.SideMargin else NuvioTheme.spacing.xxxl
+    Column(modifier = modifier.fillMaxWidth().onFocusChanged { rowFocused.value = it.hasFocus }) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = NuvioTheme.spacing.xxxl, end = NuvioTheme.spacing.xxxl, bottom = NuvioTheme.spacing.md),
+                .padding(
+                    start = sideInset,
+                    end = sideInset,
+                    bottom = if (LocalCinemaStyle.current) 8.dp else NuvioTheme.spacing.md
+                ),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = collection.title,
-                style = MaterialTheme.typography.headlineMedium.copy(
+                modifier = Modifier.rowTitleMotion(rowFocused),
+                style = (if (LocalCinemaStyle.current) cinemaRowTitleStyle() else MaterialTheme.typography.headlineMedium).copy(
                     textDirection = collection.title.contentTextDirection()
                 ),
                 color = NuvioTheme.colors.TextPrimary,
@@ -150,13 +159,15 @@ fun CollectionRowSection(
         val defaultBringIntoViewSpec = LocalBringIntoViewSpec.current
         val layoutDirection = LocalLayoutDirection.current
         val isRtl = layoutDirection == LayoutDirection.Rtl
-        val horizontalBringIntoViewSpec = remember(density, defaultBringIntoViewSpec, isRtl) {
-            val startPx = with(density) { NuvioTheme.spacing.xxxl.roundToPx() }
+        val cinemaScroll = LocalCinemaStyle.current
+        val horizontalBringIntoViewSpec = remember(density, defaultBringIntoViewSpec, isRtl, cinemaScroll) {
+            val startPx = with(density) { sideInset.roundToPx() }
             @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
             object : BringIntoViewSpec {
                 override val scrollAnimationSpec: AnimationSpec<Float> =
                     defaultBringIntoViewSpec.scrollAnimationSpec
                 override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+                    if (cinemaScroll) return CinemaTokens.rowScrollDistance(offset, size, containerSize, startPx.toFloat())
                     val childSize = kotlin.math.abs(size)
                     if (isRtl) {
                         val childSmallerThanParent = childSize <= containerSize
@@ -196,8 +207,8 @@ fun CollectionRowSection(
                             ?: FocusRequester.Default
                     }
                     .focusGroup(),
-                contentPadding = PaddingValues(start = NuvioTheme.spacing.xxxl, end = 200.dp),
-                horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.lg)
+                contentPadding = PaddingValues(start = sideInset, end = if (cinemaScroll) sideInset else 200.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (LocalCinemaStyle.current) CinemaTokens.CardGap else NuvioTheme.spacing.lg)
             ) {
                 itemsIndexed(
                     items = collection.folders,
@@ -288,12 +299,14 @@ private fun FolderCard(
             focusedContainerColor = NuvioTheme.colors.BackgroundCard
         ),
         border = CardDefaults.border(
-            focusedBorder = Border(
+            focusedBorder = if (LocalCinemaStyle.current) Border.None else Border(
                 border = NuvioTheme.focusRing.border(posterCardStyle.focusedBorderWidth),
                 shape = shape
             )
         ),
-        scale = CardDefaults.scale(focusedScale = posterCardStyle.focusedScale),
+        scale = CardDefaults.scale(
+            focusedScale = if (LocalCinemaStyle.current) com.nuvio.tv.ui.screens.home.cinema.CinemaCardSize.POSTER_SCALE else posterCardStyle.focusedScale
+        ),
         glow = cardGlow
     ) {
         Box(

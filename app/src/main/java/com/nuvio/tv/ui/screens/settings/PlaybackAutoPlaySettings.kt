@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import android.view.KeyEvent
@@ -641,7 +643,7 @@ private fun StreamAutoPlayProviderSelectionDialog(
                     )
                     if (selected.isEmpty()) {
                         Icon(
-                            imageVector = Icons.Default.Check,
+                            imageVector = CinemaGlyphs.Tick,
                             contentDescription = null,
                             tint = NuvioTheme.colors.Primary,
                             modifier = Modifier.height(20.dp)
@@ -703,7 +705,7 @@ private fun StreamAutoPlayProviderSelectionDialog(
                                 )
                                 if (isSelected) {
                                     Icon(
-                                        imageVector = Icons.Default.Check,
+                                        imageVector = CinemaGlyphs.Tick,
                                         contentDescription = null,
                                         tint = NuvioTheme.colors.Primary,
                                         modifier = Modifier.height(18.dp)

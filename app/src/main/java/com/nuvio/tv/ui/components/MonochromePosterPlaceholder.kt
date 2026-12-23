@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.components
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.compose.foundation.BorderStroke
@@ -66,7 +67,7 @@ fun MonochromePosterPlaceholder(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Filled.PlayArrow,
+                imageVector = CinemaGlyphs.Play,
                 contentDescription = null,
                 tint = NuvioTheme.colors.BackgroundCard.copy(alpha = 0.8f),
                 modifier = Modifier

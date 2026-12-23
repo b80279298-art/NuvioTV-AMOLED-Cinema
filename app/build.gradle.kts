@@ -128,7 +128,6 @@ val releaseKeyPasswordValue = env("NUVIO_RELEASE_KEY_PASSWORD")
     ?: localProperties.getProperty("NUVIO_RELEASE_KEY_PASSWORD", "815787")
 val releaseStorePasswordValue = env("NUVIO_RELEASE_STORE_PASSWORD")
     ?: localProperties.getProperty("NUVIO_RELEASE_STORE_PASSWORD", "815787")
-// AMOLED fork: the CI passes a monotonic versionCode so builds install over the previous one.
 val amoledVersionCode = env("NUVIO_AMOLED_VERSION_CODE")?.toIntOrNull()
 
 android {

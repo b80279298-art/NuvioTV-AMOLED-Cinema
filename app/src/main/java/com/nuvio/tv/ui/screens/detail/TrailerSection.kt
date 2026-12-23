@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.detail
 
+import com.nuvio.tv.ui.components.CinemaShadow
+import com.nuvio.tv.ui.components.shadowRoom
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +34,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nuvio.tv.ui.theme.CinemaTokens
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.nuvio.tv.R
@@ -52,6 +57,8 @@ private data class TrailerListItem(
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun TrailerSection(
+    cinemaTitle: String? = null,
+    cinemaFirst: Boolean = false,
     trailers: List<MetaTrailer>,
     listState: LazyListState,
     fallbackThumbnail: String? = null,
@@ -179,14 +186,28 @@ fun TrailerSection(
         )
     }
 
-    Column(
+    val cinema = cinemaTitle != null
+    val page: @Composable (@Composable () -> Unit) -> Unit = { rows ->
+        if (cinemaTitle != null) {
+            CinemaDetailRow(cinemaTitle, cinemaFirst) { rows() }
+        } else Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = NuvioTheme.spacing.sm, bottom = NuvioTheme.spacing.sm)
     ) {
+            rows()
+        }
+    }
+    page {
+        CompositionLocalProvider(
+            LocalBringIntoViewSpec provides if (cinema) com.nuvio.tv.ui.screens.home.cinema.rememberCinemaRowSpec()
+                else LocalBringIntoViewSpec.current
+        ) {
         LazyRow(
             state = listState,
             modifier = Modifier
+                // A lazy row cuts off what hangs far below it, which left the focus shadow a hard edge.
+                .then(if (cinema) Modifier.shadowRoom(CinemaShadow.Room) else Modifier)
                 .fillMaxWidth()
                 .then(if (sectionFocusRequester != null) Modifier.focusRequester(sectionFocusRequester) else Modifier)
                 .focusRestorer {
@@ -196,8 +217,11 @@ fun TrailerSection(
                     }
                 }
                 .focusGroup(),
-            contentPadding = PaddingValues(horizontal = NuvioTheme.spacing.xxxl, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
+            contentPadding = if (cinema) PaddingValues(
+                start = CinemaTokens.SideMargin, end = CinemaTokens.SideMargin, bottom = CinemaShadow.Room
+            )
+                else PaddingValues(horizontal = NuvioTheme.spacing.xxxl, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (cinema) CinemaTokens.CardGap else NuvioTheme.spacing.md)
         ) {
             itemsIndexed(
                 items = trailerItems,
@@ -226,7 +250,21 @@ fun TrailerSection(
                         }
                     )
                 ) {
-                    GridContentCard(
+                    if (cinema) {
+                        CinemaTrailer(
+                            item = item.preview,
+                            focusRequester = focusRequester,
+                            onFocused = {
+                                onLastFocusedTrailerIdChange(item.preview.id)
+                                onTrailerFocused(item.trailer)
+                                if (isRestoreTarget && restoreFocusToken > 0) {
+                                    restorePending = false
+                                    onRestoreFocusHandled()
+                                }
+                            },
+                            onClick = { onTrailerClick(item.trailer) }
+                        )
+                    } else GridContentCard(
                         item = item.preview,
                         onClick = { onTrailerClick(item.trailer) },
                         posterCardStyle = landscapeStyle,
@@ -247,7 +285,7 @@ fun TrailerSection(
                     )
 
                     val subtitle = item.preview.releaseInfo
-                    if (!subtitle.isNullOrBlank()) {
+                    if (!subtitle.isNullOrBlank() && !cinema) {
                         Text(
                             text = subtitle,
                             style = MaterialTheme.typography.bodySmall,
@@ -261,6 +299,7 @@ fun TrailerSection(
                     }
                 }
             }
+        }
         }
     }
 }

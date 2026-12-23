@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -37,7 +39,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import com.nuvio.tv.ui.components.NuvioDialogWindow
 import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -124,7 +126,7 @@ internal fun SubtitleFontPickerDialog(
                             .then(if (fontIds.indexOf(font.id) == focusedIndex) Modifier.focusRequester(focusRequester) else Modifier)
                     )
                     SubtitleFontActionCard(
-                        icon = Icons.Outlined.Delete,
+                        icon = CinemaGlyphs.Trash,
                         label = stringResource(R.string.sub_font_remove, font.name),
                         onClick = { viewModel.remove(font, selectedFontId) }
                     )
@@ -132,7 +134,7 @@ internal fun SubtitleFontPickerDialog(
             }
             item(key = "import") {
                 SubtitleFontActionCard(
-                    icon = Icons.Default.QrCode2,
+                    icon = CinemaGlyphs.Qr,
                     label = stringResource(R.string.sub_font_import),
                     showLabel = true,
                     onClick = viewModel::startImport,
@@ -143,7 +145,7 @@ internal fun SubtitleFontPickerDialog(
     }
 
     if (importState.isActive) {
-        Dialog(
+        NuvioDialogWindow(
             onDismissRequest = viewModel::stopImport,
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
@@ -204,7 +206,7 @@ private fun SubtitleFontOption(
             if (selected) {
                 Spacer(modifier = Modifier.width(NuvioTheme.spacing.md))
                 Icon(
-                    imageVector = Icons.Default.Check,
+                    imageVector = CinemaGlyphs.Tick,
                     contentDescription = null,
                     tint = NuvioTheme.colors.Primary,
                     modifier = Modifier.size(20.dp)

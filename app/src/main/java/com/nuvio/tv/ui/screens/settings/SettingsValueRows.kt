@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.util.isRtlLayout
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.util.keepLtr
@@ -168,7 +170,9 @@ private fun SliderSettingsItemLayout(
     val isRtl = isRtlLayout()
     val shape = settingsTallRowShape()
 
-    Card(
+    SettingsRowCard(
+        focused = isFocused,
+        help = subtitle,
         onClick = { },
         modifier = modifier
             .fillMaxWidth()
@@ -218,12 +222,12 @@ private fun SliderSettingsItemLayout(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = if (com.nuvio.tv.ui.theme.LocalCinemaStyle.current) cinemaRowTextStyle() else MaterialTheme.typography.bodyLarge,
                         color = NuvioTheme.colors.TextPrimary.copy(alpha = contentAlpha),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (subtitle != null) {
+                    if (subtitle != null && LocalSettingsHelp.current == null) {
                         Spacer(modifier = Modifier.height(NuvioTheme.spacing.xxs))
                         Text(
                             text = subtitle,
@@ -239,7 +243,7 @@ private fun SliderSettingsItemLayout(
 
                 Text(
                     text = valueText.keepLtr(),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = if (com.nuvio.tv.ui.theme.LocalCinemaStyle.current) cinemaRowTextStyle() else MaterialTheme.typography.bodyLarge,
                     color = NuvioTheme.colors.Primary.copy(alpha = contentAlpha)
                 )
             }
@@ -258,7 +262,7 @@ private fun SliderSettingsItemLayout(
                  */
                 if (showStepper) {
                     SliderStepButton(
-                        icon = Icons.Default.Remove,
+                        icon = CinemaGlyphs.Minus,
                         contentDescription = stringResource(R.string.cd_decrease),
                         enabled = enabled,
                         onClick = onDecrease,
@@ -284,7 +288,7 @@ private fun SliderSettingsItemLayout(
 
                 if (showStepper) {
                     SliderStepButton(
-                        icon = Icons.Default.Add,
+                        icon = CinemaGlyphs.Plus,
                         contentDescription = stringResource(R.string.cd_increase),
                         enabled = enabled,
                         onClick = onIncrease,
@@ -318,8 +322,8 @@ private fun SliderStepButton(
             }
         },
         colors = CardDefaults.colors(
-            containerColor = NuvioTheme.colors.Background,
-            focusedContainerColor = if (flat) settingsFocusFillColor() else NuvioTheme.colors.Background
+            containerColor = com.nuvio.tv.ui.components.cinemaFill(NuvioTheme.colors.Background, Color.Gray.copy(alpha = 0.28f)),
+            focusedContainerColor = if (flat) settingsFocusFillColor() else com.nuvio.tv.ui.components.cinemaFill(NuvioTheme.colors.Background, Color.Gray.copy(alpha = 0.55f))
         ),
         border = if (flat) {
             CardDefaults.border(border = Border.None, focusedBorder = Border.None)
@@ -361,7 +365,8 @@ internal fun ColorSettingsItem(
     var isFocused by remember { mutableStateOf(false) }
     val contentAlpha = if (enabled) 1f else 0.4f
 
-    Card(
+    SettingsRowCard(
+        focused = isFocused,
         onClick = { if (enabled) onClick() },
         modifier = Modifier
             .fillMaxWidth()
@@ -380,13 +385,13 @@ internal fun ColorSettingsItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 62.dp)
+                .heightIn(min = if (com.nuvio.tv.ui.theme.LocalCinemaStyle.current) CinemaRowHeight else 62.dp)
                 .padding(horizontal = SettingsRowContentInset, vertical = NuvioTheme.spacing.md),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge,
+                style = if (com.nuvio.tv.ui.theme.LocalCinemaStyle.current) cinemaRowTextStyle() else MaterialTheme.typography.bodyLarge,
                 color = NuvioTheme.colors.TextPrimary.copy(alpha = contentAlpha),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

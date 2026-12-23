@@ -76,7 +76,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import com.nuvio.tv.ui.components.NuvioDialogWindow
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Border
 import androidx.tv.material3.Button
@@ -536,11 +536,17 @@ private fun CommentCard(
         review.comment
     }
 
+    val content: @Composable () -> Unit = {
+        CommentCardBody(review, bodyText)
+    }
+    val bounds = modifier.width(360.dp).height(230.dp)
+    if (com.nuvio.tv.ui.theme.LocalCinemaStyle.current) {
+        CinemaTextPanel(bounds, onClick, scale = 1.05f, content = content)
+        return
+    }
     Card(
         onClick = onClick,
-        modifier = modifier
-            .width(360.dp)
-            .height(230.dp),
+        modifier = bounds,
         colors = CardDefaults.colors(
             containerColor = NuvioTheme.colors.BackgroundCard,
             focusedContainerColor = NuvioTheme.colors.BackgroundCard
@@ -553,7 +559,11 @@ private fun CommentCard(
         ),
         shape = CardDefaults.shape(shape),
         scale = CardDefaults.scale(focusedScale = 1.02f)
-    ) {
+    ) { content() }
+}
+
+@Composable
+private fun CommentCardBody(review: TraktCommentReview, bodyText: String) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -606,7 +616,6 @@ private fun CommentCard(
                 )
             }
         }
-    }
 }
 
 @Composable
@@ -788,7 +797,7 @@ fun CommentOverlay(
     val nextKey = if (isRtl) Key.DirectionLeft else Key.DirectionRight
     val slideSign = if (isRtl) -1 else 1
 
-    Dialog(
+    NuvioDialogWindow(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {

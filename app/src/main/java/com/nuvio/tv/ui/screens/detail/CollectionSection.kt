@@ -31,6 +31,9 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nuvio.tv.ui.theme.CinemaTokens
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.nuvio.tv.domain.model.MetaPreview
@@ -40,6 +43,8 @@ import com.nuvio.tv.ui.components.PosterCardStyle
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun CollectionSection(
+    cinemaTitle: String? = null,
+    cinemaFirst: Boolean = false,
     items: List<MetaPreview>,
     listState: LazyListState,
     title: String? = null,
@@ -117,11 +122,20 @@ fun CollectionSection(
         )
     }
 
-    Column(
+    val cinema = cinemaTitle != null
+    val cinemaKind = com.nuvio.tv.ui.screens.home.cinema.CinemaRowKind.GROWING
+    val page: @Composable (@Composable () -> Unit) -> Unit = { rows ->
+        if (cinemaTitle != null) {
+            CinemaDetailRow(cinemaTitle, cinemaFirst) { rows() }
+        } else Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = if (title.isNullOrBlank()) NuvioTheme.spacing.sm else 20.dp, bottom = NuvioTheme.spacing.sm)
     ) {
+            rows()
+        }
+    }
+    page {
         if (!title.isNullOrBlank()) {
             Text(
                 text = title,
@@ -131,6 +145,10 @@ fun CollectionSection(
                     .padding(start = NuvioTheme.spacing.xxxl, end = NuvioTheme.spacing.xxxl, bottom = NuvioTheme.spacing.sm)
             )
         }
+        CompositionLocalProvider(
+            LocalBringIntoViewSpec provides if (cinema) com.nuvio.tv.ui.screens.home.cinema.rememberCinemaRowSpec()
+                else LocalBringIntoViewSpec.current
+        ) {
         LazyRow(
             state = listState,
             modifier = Modifier
@@ -144,8 +162,9 @@ fun CollectionSection(
                     }
                 }
                 .focusGroup(),
-            contentPadding = PaddingValues(horizontal = NuvioTheme.spacing.xxxl, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
+            contentPadding = if (cinema) PaddingValues(horizontal = CinemaTokens.SideMargin)
+                else PaddingValues(horizontal = NuvioTheme.spacing.xxxl, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (cinema) CinemaTokens.CardGap else NuvioTheme.spacing.md)
         ) {
             itemsIndexed(
                 items = items,
@@ -172,7 +191,31 @@ fun CollectionSection(
                         }
                     )
                 ) {
-                    GridContentCard(
+                    if (cinema) {
+                        com.nuvio.tv.ui.screens.home.cinema.CinemaCatalogCard(
+                            item = remember(item, cinemaKind) {
+                                item.asPoster()
+                            },
+                            kind = cinemaKind,
+                            rank = 0,
+                            posterStyle = CinemaDetailPoster,
+                            isWatched = isItemWatched(item),
+                            onFocus = {
+                                onLastFocusedItemIdChange(item.id)
+                                onItemFocused(item)
+                                if (isRestoreTarget && !restoreItemId.isNullOrBlank()) {
+                                    restorePending = false
+                                    onRestoreFocusHandled()
+                                }
+                            },
+                            onClick = {
+                                CinemaShelf.set(items, null)
+                                onItemClick(item)
+                            },
+                            onHold = { onItemLongPress(item) },
+                            focusRequester = focusRequester
+                        )
+                    } else GridContentCard(
                         item = item,
                         onClick = { onItemClick(item) },
                         onLongPress = { onItemLongPress(item) },
@@ -193,7 +236,7 @@ fun CollectionSection(
                         }
                     )
                     val year = item.releaseInfo
-                    if (!year.isNullOrBlank()) {
+                    if (!year.isNullOrBlank() && !cinema) {
                         Text(
                             text = year,
                             style = MaterialTheme.typography.bodySmall,
@@ -207,6 +250,7 @@ fun CollectionSection(
                     }
                 }
             }
+        }
         }
     }
 }

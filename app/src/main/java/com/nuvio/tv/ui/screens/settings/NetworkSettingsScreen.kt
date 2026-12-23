@@ -3,6 +3,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.core.network.NetworkConnectionKind
 import com.nuvio.tv.core.network.NetworkTransport
 import com.nuvio.tv.core.network.networkConnectionKind
@@ -129,9 +131,9 @@ private fun NetworkCapabilities.toTransportSet(): Set<NetworkTransport> {
 @Composable
 private fun ConnectionStatusBadge(type: NetworkConnectionKind) {
     val (icon, label, color) = when (type) {
-        NetworkConnectionKind.Wifi -> Triple(Icons.Default.Wifi, stringResource(R.string.network_connection_wifi), NuvioTheme.colors.Success)
-        NetworkConnectionKind.Ethernet -> Triple(Icons.Default.Wifi, stringResource(R.string.network_connection_ethernet), NuvioTheme.colors.Success)
-        NetworkConnectionKind.Offline -> Triple(Icons.Default.SignalWifiOff, stringResource(R.string.network_connection_offline), NuvioTheme.colors.Error)
+        NetworkConnectionKind.Wifi -> Triple(CinemaGlyphs.Wifi, stringResource(R.string.network_connection_wifi), NuvioTheme.colors.Success)
+        NetworkConnectionKind.Ethernet -> Triple(CinemaGlyphs.Wifi, stringResource(R.string.network_connection_ethernet), NuvioTheme.colors.Success)
+        NetworkConnectionKind.Offline -> Triple(CinemaGlyphs.WifiOff, stringResource(R.string.network_connection_offline), NuvioTheme.colors.Error)
     }
     Row(
         modifier = Modifier
@@ -670,14 +672,14 @@ fun AdvancedSettingsContent(
                         ) {
                             NetworkMetricCard(
                                 modifier = Modifier.weight(1f),
-                                icon = Icons.Default.Timer,
+                                icon = CinemaGlyphs.Timer,
                                 label = stringResource(R.string.network_latency_label),
                                 value = latencyMs?.let { "$it ms" },
                                 loading = testState == NetworkTestState.TestingLatency
                             )
                             NetworkMetricCard(
                                 modifier = Modifier.weight(1f),
-                                icon = Icons.Default.Speed,
+                                icon = CinemaGlyphs.Gauge,
                                 label = stringResource(R.string.network_download_label),
                                 value = downloadMbps?.let { "%.1f Mbps".format(it) },
                                 loading = testState == NetworkTestState.TestingDownload
@@ -909,7 +911,7 @@ private fun NetworkMetricCard(
         verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
     ) {
         Icon(
-            imageVector = if (loading) Icons.Default.Refresh else icon,
+            imageVector = if (loading) CinemaGlyphs.Replay else icon,
             contentDescription = null,
             modifier = Modifier
                 .size(28.dp)

@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.library
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -45,7 +47,7 @@ internal fun LazyGridScope.libraryServerContent(
             EmptyScreenState(
                 title = stringResource(R.string.library_servers_empty_title),
                 subtitle = stringResource(R.string.library_servers_empty_message),
-                icon = Icons.Default.Dns,
+                icon = CinemaGlyphs.Server,
                 height = 260.dp
             )
         }
@@ -76,7 +78,7 @@ internal fun LazyGridScope.libraryServerContent(
                     EmptyScreenState(
                         title = stringResource(R.string.library_server_load_failed, shelf.title),
                         subtitle = stringResource(failure.messageRes()),
-                        icon = Icons.Default.Dns,
+                        icon = CinemaGlyphs.Server,
                         height = 180.dp
                     )
                 }

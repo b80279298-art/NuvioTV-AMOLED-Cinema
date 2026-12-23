@@ -9,6 +9,16 @@ import com.nuvio.tv.ui.theme.NuvioMotion
 
 @OptIn(ExperimentalFoundationApi::class)
 object NuvioScrollDefaults {
+    /** The same resting position as [smoothScrollSpec], with the quicker Cinema settle. */
+    val cinemaScrollSpec = object : BringIntoViewSpec {
+        @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+        override val scrollAnimationSpec: AnimationSpec<Float> =
+            com.nuvio.tv.ui.theme.CinemaTokens.rowScroll
+
+        override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+            smoothScrollSpec.calculateScrollDistance(offset, size, containerSize)
+    }
+
     val smoothScrollSpec = object : BringIntoViewSpec {
         @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
         override val scrollAnimationSpec: AnimationSpec<Float> = spring(

@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -213,7 +215,7 @@ private fun ColumnScope.SiloProfilesStep(state: SiloSignInState, onPick: (SiloPr
             subtitle = profile.tags().takeIf { it.isNotEmpty() },
             onClick = { onPick(profile) },
             enabled = !state.busy,
-            leadingIcon = Icons.Default.Person,
+            leadingIcon = CinemaGlyphs.Person,
             modifier = modifier
         )
     }

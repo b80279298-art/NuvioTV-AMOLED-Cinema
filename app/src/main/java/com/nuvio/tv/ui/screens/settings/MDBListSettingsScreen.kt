@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
+
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import android.view.KeyEvent
@@ -556,7 +558,7 @@ private fun RatingOrderRow(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Reorder,
+                        imageVector = CinemaGlyphs.Grip,
                         contentDescription = stringResource(R.string.cd_reorder)
                     )
                 }

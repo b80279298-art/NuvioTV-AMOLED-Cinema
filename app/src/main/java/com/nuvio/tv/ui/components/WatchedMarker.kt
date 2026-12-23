@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.components
 
+import com.nuvio.tv.ui.theme.CinemaGlyphs
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,7 +29,7 @@ fun WatchedMarker(
     val iconPadding = ((size - iconSize) / 2f).coerceAtLeast(0.dp)
 
     Icon(
-        imageVector = Icons.Default.Check,
+        imageVector = CinemaGlyphs.Tick,
         tint = palette.onSecondary,
         contentDescription = stringResource(R.string.episodes_cd_watched),
         modifier = modifier
