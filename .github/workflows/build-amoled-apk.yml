@@ -28,8 +28,6 @@ jobs:
       NUVIO_RELEASE_KEY_ALIAS: ${{ secrets.NUVIO_RELEASE_KEY_ALIAS }}
       NUVIO_RELEASE_KEY_PASSWORD: ${{ secrets.NUVIO_RELEASE_KEY_PASSWORD }}
       NUVIO_RELEASE_STORE_PASSWORD: ${{ secrets.NUVIO_RELEASE_STORE_PASSWORD }}
-      # Monotonic versionCode so every build installs over the previous one.
-      NUVIO_AMOLED_VERSION_CODE: ${{ 1088 + github.run_number }}
 
     steps:
       - name: Checkout
@@ -46,6 +44,8 @@ jobs:
         run: |
           touch local.properties
           touch local.dev.properties
+          # Monotonic versionCode so every build installs over the previous one.
+          echo "NUVIO_AMOLED_VERSION_CODE=$((1088 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
 
       - name: Verify Usenet Android sidecars
         run: |
